@@ -1,0 +1,17 @@
+import { route } from "@/lib/api";
+import { googleOn } from "@/lib/auth";
+import { one, q } from "@/lib/db";
+import { keyList, limits } from "@/lib/keys";
+
+export const GET = route(async (_r, me) => {
+  const [people, jobs, mailboxes, sent, keys, set] = await Promise.all([
+    q("select * from person where user_id=$1 order by updated_at", [me.id]),
+    q(`select id, person_id, portal, title, company, location, mode, posted, posted_about, closes, pay, pay_min, exp, url, apply_url, snippet, tags, score, why, gap, status, closed, applied_on, contacts, created_at,
+       pack is not null as has_pack, '' as description, null as pack from job where user_id=$1 order by created_at desc limit 1500`, [me.id]),
+    q("select id, email, broken from mailbox where user_id=$1 order by created_at", [me.id]),
+    q("select id, job_id, mailbox, recipient, subject, state, created_at from sent where user_id=$1 order by created_at desc limit 500", [me.id]),
+    keyList(me.id),
+    one<{ first_ai: string }>("select first_ai from setting where user_id=$1", [me.id]),
+  ]);
+  return { user: { name: me.name, email: me.email }, people, jobs, mailboxes, sent, keys, firstAi: set?.first_ai || "gemini", googleOn: googleOn(), limits: limits() };
+});

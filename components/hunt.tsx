@@ -1,0 +1,72 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Job, Person, State } from "@/lib/types";
+import { Applications, Jobs } from "./jobs";
+import { Logo } from "./marks";
+import { AddResume, Resume } from "./resume";
+import { Settings } from "./settings";
+import { api, Ctx, type Line, type Store } from "./store";
+
+const TABS = [["jobs", "Jobs"], ["applications", "Applications"], ["resume", "Resume"], ["settings", "Settings"]];
+const MAIL: Record<string, string> = { added: "Gmail account connected.", cancelled: "Connecting Gmail was cancelled.", expired: "That took too long. Connect the account again.", permission: "Google did not give permission to send. Connect again and tick “Send email on your behalf”.", failed: "Google did not finish connecting. Try again.", off: "Gmail is not switched on for this site yet." };
+
+export function Hunt() {
+  const [s, setS] = useState<State>(), [fail, setFail] = useState(""), [hash, setHash] = useState("jobs"), [pid, setPid] = useState(""), [toast, setToast] = useState("");
+  const [hunting, setHunting] = useState(false), [log, setLog] = useState<Line[]>([]), [huntError, setHuntError] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const say = useCallback((t: string) => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(""), 6000); }, []);
+  const reload = useCallback(async () => { try { setS(await api<State>("state")); } catch (e) { setFail((e as Error).message); } }, []);
+  useEffect(() => {
+    const read = () => { setHash(location.hash.slice(1) || "jobs"); scrollTo(0, 0); };
+    const m = new URLSearchParams(location.search).get("mail");
+    if (m) { say(MAIL[m] || ""); history.replaceState(null, "", "/app#settings"); }
+    try { setPid(localStorage.getItem("person") || ""); } catch { /* private window */ }
+    read(); reload(); addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, [reload, say]);
+
+  const p = s?.people.find(x => x.id === pid) || s?.people[0];
+  const store = useMemo<Store | null>(() => !s ? null : {
+    s, p, reload, say, hunting, log, huntError,
+    go: h => { location.hash = h; },
+    pick: id => { setPid(id); try { localStorage.setItem("person", id); } catch { /* private window */ } },
+    putPerson: (x: Person) => setS(o => o && ({ ...o, people: o.people.some(y => y.id === x.id) ? o.people.map(y => y.id === x.id ? x : y) : [...o.people, x] })),
+    putJob: (x: Job) => setS(o => o && ({ ...o, jobs: o.jobs.some(y => y.id === x.id) ? o.jobs.map(y => y.id === x.id ? x : y) : [x, ...o.jobs] })),
+    dropJob: id => setS(o => o && ({ ...o, jobs: o.jobs.filter(y => y.id !== id) })),
+    hunt: async () => {
+      if (!p || hunting) return;
+      setHunting(true); setLog([]); setHuntError("");
+      let finished = false;
+      try {
+        const r = await fetch("/api/hunt", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ person: p.id }) });
+        if (!r.ok || !r.body) throw new Error((await r.json().catch(() => null))?.error || "The search did not start. Try again.");
+        const rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = "";
+        for (;;) {
+          const { done, value } = await rd.read(); if (done) break;
+          const parts = (rest + value).split("\n"); rest = parts.pop()!;
+          for (const l of parts.filter(Boolean)) {
+            const m = JSON.parse(l);
+            if (m.line) setLog(o => [...o.filter(x => x.id !== m.line.id), m.line].sort((a, b) => a.id - b.id));
+            else { finished = true; if (m.error) setHuntError(m.error); else say(m.added ? `${m.added} new jobs added.` : "No new jobs this time. Try other titles, more cities or a longer period."); }
+          }
+        }
+        if (!finished) setHuntError("The connection dropped. Jobs found so far are saved.");
+      } catch (e) { setHuntError(e instanceof TypeError ? "The connection dropped. Jobs found so far are saved." : (e as Error).message); }
+      await reload(); setHunting(false);
+    },
+  }, [s, p, reload, say, hunting, log, huntError]);
+
+  if (!store) return <div className="wait">{fail ? <><p>{fail}</p><button className="btn" onClick={() => location.reload()}>Try again</button></> : <p>Opening your jobs</p>}</div>;
+  const [view, id] = hash.split("/"), need = !p && view !== "settings";
+  return <Ctx.Provider value={store}>
+    <header className={id ? "top deep" : "top"}>
+      <a className="plain" href="#jobs"><Logo /></a>
+      <nav aria-label="Main">{TABS.map(([k, t]) => <a key={k} href={"#" + k} aria-current={view === k ? "page" : undefined}>{t}</a>)}</nav>
+      {s!.people.length > 0 && <select aria-label="Whose jobs to show" value={view === "resume" && id === "new" ? "+" : p!.id} disabled={hunting} onChange={e => { if (e.target.value === "+") store.go("resume/new"); else { store.pick(e.target.value); if (id) store.go(view); } }}>
+        {s!.people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="+">Add another person</option>
+      </select>}
+    </header>
+    {need ? <AddResume /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "settings" ? <Settings /> : <Jobs key={p!.id} id={id} />}
+    <div className="toast" role="status" aria-live="polite" hidden={!toast}>{toast}<button aria-label="Dismiss" onClick={() => setToast("")}>×</button></div>
+  </Ctx.Provider>;
+}
