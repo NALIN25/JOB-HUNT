@@ -63,6 +63,7 @@ create table if not exists hunt.admin (
 );
 create table if not exists hunt.shared_key (kind text primary key, value text not null, hint text not null default '', model text not null default '');
 create table if not exists hunt.site (only_one boolean primary key default true check (only_one), free_ai int, free_hunts int);
+alter table hunt.site add column if not exists last_daily timestamptz;
 
 -- The app reads the database only from its own server. On Supabase this keeps the public data API out too.
 alter table hunt."user" enable row level security;

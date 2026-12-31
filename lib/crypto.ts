@@ -1,7 +1,8 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { appSecret } from "./pg-config.mjs";
 
 const key = () => {
-  const k = process.env.ENCRYPTION_KEY;
+  const k = appSecret("ENCRYPTION_KEY");
   if (!k || k.length < 32) throw new Error("ENCRYPTION_KEY must be at least 32 characters");
   return Buffer.from(hkdfSync("sha256", k, "hunt-agent", "secrets-v1", 32));
 };

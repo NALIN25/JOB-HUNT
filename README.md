@@ -11,23 +11,29 @@ Upload a resume. Hunt Agent searches job portals, scores each job against the re
 
 ## Put it on Vercel with Supabase
 
-1. In [Supabase](https://supabase.com/dashboard), open the project you want to use and press **Connect**. Copy the **Transaction pooler** address (port 6543) and put your database password in it. An existing project is fine: Hunt Agent keeps its tables in a section of their own, called `hunt`, and touches nothing else.
-2. Go to [vercel.com/new](https://vercel.com/new), import this repository and add these **Environment Variables** before you deploy:
+1. Create a project in [Supabase](https://supabase.com/dashboard), or use one you have. Hunt Agent keeps its tables in a section of their own, called `hunt`, and touches nothing else.
+2. Go to [vercel.com/new](https://vercel.com/new), import this repository and deploy. The site shows a setup notice until the database is connected.
+3. In Supabase, open the organization's **Integrations**, choose **Vercel** and add a connection between the Supabase project and the Vercel project. This fills in the database address and a random secret, so there is nothing to paste.
+4. Redeploy. The build creates the tables.
+5. Open the site and create your own account. To become the admin, either set `ADMIN_CODE` in Vercel, redeploy and enter it in **Settings**, or run this once in Supabase's SQL editor:
 
-   | Name | Value |
-   | --- | --- |
-   | `DATABASE_URL` | the Supabase address from step 1 |
-   | `BETTER_AUTH_SECRET` | output of `openssl rand -base64 32` |
-   | `ENCRYPTION_KEY` | a second, different output of the same command. Keep a copy: changing it makes saved keys and Gmail links unreadable |
-   | `ADMIN_CODE` | a third one. It makes you the admin |
-   | `CRON_SECRET` | a fourth one, for the daily search |
-   | `BETTER_AUTH_URL` | only for a custom domain, such as `https://jobs.example.com` |
+   ```sql
+   insert into hunt.admin(user_id) select id from hunt."user" where email = 'you@example.com';
+   ```
 
-3. Deploy. The build creates the tables. If you add or change a variable later, redeploy.
-4. Open the site, create your own account, go to **Settings**, and enter the admin code under **Run this site**.
-5. On the **Admin** page, add the Gemini, Grok and Firecrawl keys. Everyone who signs up can use them, at your cost, within the daily limits you set there.
+6. On the **Admin** page, add the Gemini, Grok and Firecrawl keys. Everyone who signs up can use them, at your cost, within the daily limits you set there.
 
-The admin code works once. After that there is one admin, and the code does nothing unless that account is deleted.
+There is one admin, and it cannot be claimed again unless that account is deleted.
+
+These settings are optional when the integration is connected:
+
+| Name | Value |
+| --- | --- |
+| `DATABASE_URL` | the **Transaction pooler** address (port 6543), if you don't use the integration |
+| `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` | two outputs of `openssl rand -base64 32`. Required without the integration. Otherwise they are worked out from the Supabase secret. Changing the encryption key, or that secret, makes saved keys and Gmail links unreadable |
+| `ADMIN_CODE` | at least 16 characters |
+| `CRON_SECRET` | protects the daily search. Without it, the search can run at most once in 20 hours |
+| `BETTER_AUTH_URL` | only for a custom domain, such as `https://jobs.example.com` |
 
 ### Google sign-in and Gmail sending
 

@@ -5,12 +5,22 @@ import { open, seal } from "../lib/crypto.ts";
 import { docx, pdf, readUpload } from "../lib/files.ts";
 import { isEmail, mime } from "../lib/gmail.ts";
 import { daysAgo, https, parseNaukri, plain, plan } from "../lib/portals.ts";
-import { pgConfig } from "../lib/pg-config.mjs";
+import { appSecret, pgConfig } from "../lib/pg-config.mjs";
 import { grounded } from "../lib/truth.ts";
 
 process.env.ENCRYPTION_KEY = "x".repeat(40);
 const cv = normCv({ name: "Asha Rao", email: "asha@example.com", skills: ["SQL", "Python"], experience: [{ title: "Analyst", company: "Example Ltd", dates: "2021 - 2024", bullets: ["Built 12 reports in SQL"] }, { title: "Intern", company: "Sample Co", dates: "2020", bullets: ["Cleaned data"] }], education: [{ degree: "BSc", school: "State College", dates: "2020" }] });
 
+test("secrets can come from the Supabase integration", () => {
+  assert.equal(appSecret("BETTER_AUTH_SECRET"), "");
+  process.env.SUPABASE_JWT_SECRET = "j".repeat(64);
+  const a = appSecret("BETTER_AUTH_SECRET");
+  assert.equal(a.length, 44);
+  assert.equal(appSecret("BETTER_AUTH_SECRET"), a);
+  assert.notEqual(appSecret("OTHER"), a);
+  assert.equal(appSecret("ENCRYPTION_KEY"), "x".repeat(40));
+  delete process.env.SUPABASE_JWT_SECRET;
+});
 test("secrets open only for their owner", () => {
   const s = seal("token", "user-a");
   assert.equal(open(s, "user-a"), "token");

@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { pool, q } from "./db";
 import { open } from "./crypto";
 import { revoke } from "./gmail";
-import { databaseUrl } from "./pg-config.mjs";
+import { appSecret, databaseUrl } from "./pg-config.mjs";
 import { authOptions } from "./auth-options.mjs";
 
 const g = globalThis as unknown as { huntAuth?: ReturnType<typeof betterAuth> };
@@ -17,7 +17,7 @@ const options = (): BetterAuthOptions => {
 };
 /** Built on first use, so the site can build before its settings exist. */
 export const getAuth = () => (g.huntAuth ??= betterAuth(options()));
-export const configured = () => !!(databaseUrl() && process.env.BETTER_AUTH_SECRET && process.env.ENCRYPTION_KEY);
+export const configured = () => !!(databaseUrl() && appSecret("BETTER_AUTH_SECRET") && appSecret("ENCRYPTION_KEY"));
 export const googleOn = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 export const siteUrl = () => authOptions(pool).baseURL as string;
 export async function getUser() {
