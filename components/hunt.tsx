@@ -4,10 +4,11 @@ import type { Job, Person, State } from "@/lib/types";
 import { Applications, Jobs } from "./jobs";
 import { Logo } from "./marks";
 import { AddResume, Resume } from "./resume";
-import { Settings } from "./settings";
+import { AdminPage, Settings } from "./settings";
 import { api, Ctx, type Line, type Store } from "./store";
 
 const TABS = [["jobs", "Jobs"], ["applications", "Applications"], ["resume", "Resume"], ["settings", "Settings"]];
+const ADMIN = ["admin", "Admin"];
 const MAIL: Record<string, string> = { added: "Gmail account connected.", cancelled: "Connecting Gmail was cancelled.", expired: "That took too long. Connect the account again.", permission: "Google did not give permission to send. Connect again and tick “Send email on your behalf”.", failed: "Google did not finish connecting. Try again.", off: "Gmail is not switched on for this site yet." };
 
 export function Hunt() {
@@ -17,7 +18,7 @@ export function Hunt() {
   const say = useCallback((t: string) => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(""), 6000); }, []);
   const reload = useCallback(async () => { try { setS(await api<State>("state")); } catch (e) { setFail((e as Error).message); } }, []);
   useEffect(() => {
-    const read = () => { setHash(location.hash.slice(1) || "jobs"); scrollTo(0, 0); };
+    const read = () => { setHash(location.hash.slice(1) || "jobs"); };
     const m = new URLSearchParams(location.search).get("mail");
     if (m) { say(MAIL[m] || ""); history.replaceState(null, "", "/app#settings"); }
     try { setPid(localStorage.getItem("person") || ""); } catch { /* private window */ }
@@ -57,16 +58,16 @@ export function Hunt() {
   }, [s, p, reload, say, hunting, log, huntError]);
 
   if (!store) return <div className="wait">{fail ? <><p>{fail}</p><button className="btn" onClick={() => location.reload()}>Try again</button></> : <p>Opening your jobs</p>}</div>;
-  const [view, id] = hash.split("/"), need = !p && view !== "settings";
-  return <Ctx.Provider value={store}>
+  const [view, id] = hash.split("/"), need = !p && view !== "settings" && !(view === "admin" && s!.admin);
+  return <Ctx.Provider value={store}><div className="app">
     <header className={id ? "top deep" : "top"}>
       <a className="plain" href="#jobs"><Logo /></a>
-      <nav aria-label="Main">{TABS.map(([k, t]) => <a key={k} href={"#" + k} aria-current={view === k ? "page" : undefined}>{t}</a>)}</nav>
+      <nav aria-label="Main">{(s!.admin ? [...TABS, ADMIN] : TABS).map(([k, t]) => <a key={k} href={"#" + k} aria-current={view === k ? "page" : undefined}>{t}</a>)}</nav>
       {s!.people.length > 0 && <select aria-label="Whose jobs to show" value={view === "resume" && id === "new" ? "+" : p!.id} disabled={hunting} onChange={e => { if (e.target.value === "+") store.go("resume/new"); else { store.pick(e.target.value); if (id) store.go(view); } }}>
         {s!.people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="+">Add another person</option>
       </select>}
     </header>
-    {need ? <AddResume /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "settings" ? <Settings /> : <Jobs key={p!.id} id={id} />}
+    {need ? <AddResume /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "admin" && s!.admin ? <AdminPage /> : view === "settings" || !p ? <Settings /> : <Jobs key={p!.id} id={id} />}
     <div className="toast" role="status" aria-live="polite" hidden={!toast}>{toast}<button aria-label="Dismiss" onClick={() => setToast("")}>×</button></div>
-  </Ctx.Provider>;
+  </div></Ctx.Provider>;
 }

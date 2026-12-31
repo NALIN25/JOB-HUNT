@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { diffWords, pairLines } from "@/lib/cv";
+import { Pages } from "./pages";
 import type { Cv } from "@/lib/types";
 
 /** Shows `now` with everything that differs from `was` marked in red pen. */
@@ -34,12 +35,12 @@ export function Editor({ cv, onSave, onCancel }: { cv: Cv; onSave: (c: Cv) => Pr
   const patch = <K extends "experience" | "projects" | "education">(k: K, i: number, v: Partial<Cv[K][number]>) => set({ ...c, [k]: c[k].map((x, n) => n === i ? { ...x, ...v } : x) });
   const cut = (k: "experience" | "projects" | "education", i: number) => { set({ ...c, [k]: (c[k] as unknown[]).filter((_, n) => n !== i) }); setRaw(r => Object.fromEntries(Object.entries(r).filter(([x]) => !x.startsWith("b")))); };
   return <form className="edit" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSave(c); setBusy(false); }}>
-    <div className="pair">{F("name", "Name")}{F("headline", "Headline")}{F("email", "Email")}{F("phone", "Phone")}{F("location", "Location")}<label>Links, one per line<textarea rows={2} value={txt("links", c.links)} onChange={e => { setRaw({ ...raw, links: e.target.value }); set({ ...c, links: lines(e.target.value) }); }} /></label></div>
+    <Pages><div className="pair">{F("name", "Name")}{F("headline", "Headline")}{F("email", "Email")}{F("phone", "Phone")}{F("location", "Location")}<label>Links, one per line<textarea rows={2} value={txt("links", c.links)} onChange={e => { setRaw({ ...raw, links: e.target.value }); set({ ...c, links: lines(e.target.value) }); }} /></label></div>
     <label>Summary<textarea rows={4} value={c.summary} onChange={e => set({ ...c, summary: e.target.value })} /></label>
     <label>Skills, separated by commas<textarea rows={3} value={txt("skills", c.skills, ", ")} onChange={e => { setRaw({ ...raw, skills: e.target.value }); set({ ...c, skills: e.target.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean) }); }} /></label>
     <h4>Experience</h4>
     {c.experience.map((x, i) => <fieldset key={i}><div className="pair"><label>Title<input value={x.title} onChange={e => patch("experience", i, { title: e.target.value })} /></label><label>Company<input value={x.company} onChange={e => patch("experience", i, { company: e.target.value })} /></label><label>Dates<input value={x.dates} onChange={e => patch("experience", i, { dates: e.target.value })} /></label><label>Location<input value={x.location} onChange={e => patch("experience", i, { location: e.target.value })} /></label></div>
-      <label>What you did, one point per line<textarea rows={Math.min(12, x.bullets.length + 3)} value={txt("b" + i, x.bullets)} onChange={e => { setRaw({ ...raw, ["b" + i]: e.target.value }); patch("experience", i, { bullets: lines(e.target.value) }); }} /></label><button type="button" className="link" onClick={() => cut("experience", i)}>Remove this job</button></fieldset>)}
+      <label>What you did, one point per line<textarea rows={3} value={txt("b" + i, x.bullets)} onChange={e => { setRaw({ ...raw, ["b" + i]: e.target.value }); patch("experience", i, { bullets: lines(e.target.value) }); }} /></label><button type="button" className="link" onClick={() => cut("experience", i)}>Remove this job</button></fieldset>)}
     <button type="button" className="btn line" onClick={() => set({ ...c, experience: [...c.experience, { title: "", company: "", location: "", dates: "", bullets: [] }] })}>Add a job</button>
     <h4>Projects</h4>
     {c.projects.map((x, i) => <fieldset key={i}><label>Name<input value={x.name} onChange={e => patch("projects", i, { name: e.target.value })} /></label><label>Detail<textarea rows={3} value={x.detail} onChange={e => patch("projects", i, { detail: e.target.value })} /></label><button type="button" className="link" onClick={() => cut("projects", i)}>Remove this project</button></fieldset>)}
@@ -48,6 +49,6 @@ export function Editor({ cv, onSave, onCancel }: { cv: Cv; onSave: (c: Cv) => Pr
     {c.education.map((x, i) => <fieldset key={i}><div className="pair">{(["degree", "school", "dates", "detail"] as const).map(k => <label key={k}>{{ degree: "Degree", school: "School", dates: "Dates", detail: "Grade or detail" }[k]}<input value={x[k]} onChange={e => patch("education", i, { [k]: e.target.value })} /></label>)}</div><button type="button" className="link" onClick={() => cut("education", i)}>Remove this entry</button></fieldset>)}
     <button type="button" className="btn line" onClick={() => set({ ...c, education: [...c.education, { degree: "", school: "", dates: "", detail: "" }] })}>Add education</button>
     <label>Certifications, one per line<textarea rows={3} value={txt("certs", c.certifications)} onChange={e => { setRaw({ ...raw, certs: e.target.value }); set({ ...c, certifications: lines(e.target.value) }); }} /></label>
-    <div className="row stick"><button className="btn" disabled={busy}>{busy ? "Saving" : "Save"}</button><button type="button" className="btn line" onClick={onCancel}>Cancel</button></div>
+    </Pages><div className="row stick"><button className="btn" disabled={busy}>{busy ? "Saving" : "Save"}</button><button type="button" className="btn line" onClick={onCancel}>Cancel</button></div>
   </form>;
 }

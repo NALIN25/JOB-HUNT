@@ -2,7 +2,7 @@ import { one } from "./db";
 import { DEFAULT_MODEL, getKey, spend } from "./keys";
 import { Say } from "./errors";
 import { BASE } from "./bases";
-import type { AiKind } from "./types";
+import type { AiKind, KeyKind } from "./types";
 
 export const AI: Record<AiKind, { name: string; base: string }> = {
   gemini: { name: "Gemini", base: BASE.gemini },
@@ -16,6 +16,14 @@ export async function listModels(kind: AiKind, key: string): Promise<string[]> {
   if (!r.ok) throw new Say(r.status === 429 ? `${AI[kind].name} is limiting this key right now. Try again shortly.` : `${AI[kind].name} did not accept this key.`);
   const d = await r.json() as { data?: { id: string }[] };
   return (d.data || []).map(m => m.id.replace(/^models\//, "")).filter(m => /^(gemini-\d|gemini-.*latest|grok-)/.test(m) && !/image|imagine|embed|tts|audio|live|vision|video|voice|robotics|computer-use|multi-agent/.test(m)).sort().reverse();
+}
+
+/** Checks a pasted key with its provider and picks a model for it. */
+export async function checkKey(kind: KeyKind, value: string) {
+  if (!/^[\x21-\x7e]{16,400}$/.test(value)) throw new Say("That does not look like a full key. Copy it again.");
+  if (kind === "firecrawl") { if (!value.startsWith("fc-")) throw new Say("Firecrawl keys start with fc-. Copy it again."); return { models: [], model: "" }; }
+  const models = await listModels(kind, value), d = DEFAULT_MODEL[kind];
+  return { models, model: models.includes(d) || !models.length ? d : models[0] };
 }
 
 export function parseJson(text: string): unknown {
@@ -38,7 +46,7 @@ async function ask(kind: AiKind, key: string, model: string, prompt: string) {
 
 /** Asks the person's preferred AI, then the other one if the first fails. */
 export async function ai(user: string, prompt: string): Promise<{ data: any; by: string }> {
-  const first = (await one<{ first_ai: AiKind }>("select first_ai from setting where user_id=$1", [user]))?.first_ai || "gemini";
+  const first = (await one<{ first_ai: AiKind }>("select first_ai from hunt.setting where user_id=$1", [user]))?.first_ai || "gemini";
   const order: AiKind[] = first === "grok" ? ["grok", "gemini"] : ["gemini", "grok"];
   const found = (await Promise.all(order.map(async kind => ({ kind, k: await getKey(user, kind) })))).filter(x => x.k).sort((a, b) => +b.k!.own - +a.k!.own);
   if (!found.length) throw new Say("Add a Gemini or Grok key in Settings first.");

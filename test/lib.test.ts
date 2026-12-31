@@ -5,6 +5,7 @@ import { open, seal } from "../lib/crypto.ts";
 import { docx, pdf, readUpload } from "../lib/files.ts";
 import { isEmail, mime } from "../lib/gmail.ts";
 import { daysAgo, https, parseNaukri, plain, plan } from "../lib/portals.ts";
+import { pgConfig } from "../lib/pg-config.mjs";
 import { grounded } from "../lib/truth.ts";
 
 process.env.ENCRYPTION_KEY = "x".repeat(40);
@@ -53,4 +54,10 @@ test("an email cannot gain extra headers and carries the file", () => {
 });
 test("PDF and Word files read back as text", async () => {
   for (const [n, f] of [["a.pdf", pdf], ["a.docx", docx]] as const) { const b = await f(cv), t = await readUpload(n, new Uint8Array(b).buffer); assert.match(t, /Asha Rao/); assert.match(t, /Built 12 reports in SQL/); }
+});
+test("Supabase is reached over checked TLS, and wrong addresses say what to fix", () => {
+  const c = pgConfig("postgresql://postgres.abc:pw@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require");
+  assert.ok(!c.connectionString!.includes("sslmode")); assert.ok((c.ssl as { ca: string[] }).ca.at(-1)!.includes("BEGIN CERTIFICATE"));
+  assert.equal(pgConfig("postgres://u:p@localhost/db").ssl, undefined);
+  assert.throws(() => pgConfig("postgresql://postgres.abc:[YOUR-PASSWORD]@x.pooler.supabase.com:6543/postgres"), /database password/);
 });

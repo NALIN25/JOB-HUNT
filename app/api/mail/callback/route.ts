@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     // The ID token comes straight from Google over TLS, so its signature needs no separate check.
     const id = JSON.parse(Buffer.from(String(t.id_token).split(".")[1], "base64url").toString());
     if (!isEmail(id.email || "")) return back("failed");
-    await q("insert into mailbox(user_id, email, token) values($1,$2,$3) on conflict(user_id, email) do update set token=$3, broken=false", [me.id, id.email.toLowerCase(), seal(t.refresh_token, me.id)]);
+    await q("insert into hunt.mailbox(user_id, email, token) values($1,$2,$3) on conflict(user_id, email) do update set token=$3, broken=false", [me.id, id.email.toLowerCase(), seal(t.refresh_token, me.id)]);
     return back("added");
   } catch (e) { console.error("gmail connect", (e as Error).message); return back("failed"); }
 }

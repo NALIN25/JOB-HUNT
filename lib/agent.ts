@@ -37,7 +37,7 @@ export type Log = (line: { id: number; what: string; result: string; done?: bool
 
 /** Searches every chosen portal, saves what is new and scores it against the resume. */
 export async function hunt(user: string, personId: string, log: Log): Promise<number> {
-  const p = await one<Person>("select * from person where id=$1 and user_id=$2", [personId, user]);
+  const p = await one<Person>("select * from hunt.person where id=$1 and user_id=$2", [personId, user]);
   if (!p) throw new Say("This resume no longer exists.", 404);
   if (!p.prefs.roles.length) throw new Say("Add at least one job title to search for.");
   const all = plan(p.prefs), fc = await getKey(user, "firecrawl"), steps = fc ? all : all.filter(s => !needsKey(s));
@@ -45,7 +45,7 @@ export async function hunt(user: string, personId: string, log: Log): Promise<nu
   if (steps.length < all.length) log({ id: id++, what: [...new Set(all.filter(needsKey).map(s => s.portal))].join(", "), result: "skipped, they need a Firecrawl key (Settings)", done: true });
   if (!steps.length) throw new Say(fc ? "Choose at least one portal that covers this country." : "These portals need a Firecrawl key. Add one in Settings, or turn on Himalayas, which is free.");
   if (fc && !fc.own && steps.some(needsKey)) await spend(user, "hunts");
-  const old = await q<{ title: string; company: string; url: string }>("select title, company, url from job where person_id=$1", [p.id]);
+  const old = await q<{ title: string; company: string; url: string }>("select title, company, url from hunt.job where person_id=$1", [p.id]);
   const seen = new Set(old.map(keyOf)), urls = new Set(old.map(j => j.url)), found: FoundJob[] = [], cutoff = daysAgo(p.prefs.days + 1), queue = [...steps];
   let stop = "";
   const worker = async () => {
@@ -70,10 +70,10 @@ export async function hunt(user: string, personId: string, log: Log): Promise<nu
   };
   await Promise.all([worker(), worker(), worker()]);
   const keep = found.slice(0, 120);
-  for (const j of keep) await q(`insert into job(user_id, person_id, portal, title, company, location, mode, posted, posted_about, closes, pay, pay_min, exp, url, apply_url, snippet, tags, description)
+  for (const j of keep) await q(`insert into hunt.job(user_id, person_id, portal, title, company, location, mode, posted, posted_about, closes, pay, pay_min, exp, url, apply_url, snippet, tags, description)
     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) on conflict do nothing`,
     [user, p.id, j.portal, j.title.slice(0, 300), j.company || "", j.location || "", j.mode || "", j.posted || null, !!j.posted_about, j.closes || null, j.pay || "", j.pay_min || 0, j.exp || "", j.url, j.apply_url || j.url, (j.snippet || "").slice(0, 600), JSON.stringify(j.tags || []), j.description || ""]);
-  await q("update person set last_hunt=now() where id=$1", [p.id]);
+  await q("update hunt.person set last_hunt=now() where id=$1", [p.id]);
   await score(user, p, id++, log);
   if (stop && !keep.length) throw new Say(stop);
   return keep.length;
@@ -81,7 +81,7 @@ export async function hunt(user: string, personId: string, log: Log): Promise<nu
 
 /** Scores jobs that have none yet, including ones left over from an earlier search. */
 export async function score(user: string, p: Person, id: number, log: Log) {
-  const list = await q<Job>("select * from job where person_id=$1 and user_id=$2 and score is null and status='new' order by created_at desc limit 120", [p.id, user]);
+  const list = await q<Job>("select * from hunt.job where person_id=$1 and user_id=$2 and score is null and status='new' order by created_at desc limit 120", [p.id, user]);
   if (!list.length) return;
   const what = "Matching to the resume"; let n = 0;
   log({ id, what, result: `reading ${list.length} jobs` });
@@ -92,7 +92,7 @@ export async function score(user: string, p: Person, id: number, log: Log) {
       for (const x of arr(Array.isArray(data) ? data : data?.jobs)) {
         const j = part[x?.i], s = Math.round(Number(x?.score));
         if (!j || !Number.isFinite(s)) continue;
-        await q("update job set score=$1, why=$2, gap=$3 where id=$4", [Math.max(0, Math.min(100, s)), str(x.why).slice(0, 200), str(x.gap).slice(0, 200), j.id]); n++;
+        await q("update hunt.job set score=$1, why=$2, gap=$3 where id=$4", [Math.max(0, Math.min(100, s)), str(x.why).slice(0, 200), str(x.gap).slice(0, 200), j.id]); n++;
       }
     }));
     log({ id, what, result: `${n} jobs scored`, done: true });
@@ -101,8 +101,8 @@ export async function score(user: string, p: Person, id: number, log: Log) {
 
 const emails = (t: string) => [...new Set(t.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [])];
 export async function tailor(user: string, jobId: string, pasted?: string): Promise<Job> {
-  const j = await one<Job>("select * from job where id=$1 and user_id=$2", [jobId, user]);
-  const p = j && await one<Person>("select * from person where id=$1 and user_id=$2", [j.person_id, user]);
+  const j = await one<Job>("select * from hunt.job where id=$1 and user_id=$2", [jobId, user]);
+  const p = j && await one<Person>("select * from hunt.person where id=$1 and user_id=$2", [j.person_id, user]);
   if (!j || !p) throw new Say("This job no longer exists.", 404);
   if (pasted && pasted.trim().length > 100) j.description = pasted.trim().slice(0, 14_000);
   else if (!j.description) {
@@ -110,9 +110,9 @@ export async function tailor(user: string, jobId: string, pasted?: string): Prom
     if (!fc) throw new Say("Reading this job needs a Firecrawl key. Open the posting, copy the description and paste it below.");
     if (!fc.own) await spend(user, "ai");
     try { Object.assign(j, Object.fromEntries(Object.entries(await details(j, fc.key)).filter(([, v]) => v != null))); }
-    catch (e: any) { if (e.closed) await q("update job set closed=true where id=$1", [j.id]); throw e instanceof Say && /^[a-z]/.test(e.message) ? new Say(`${j.portal} ${e.message}. Try again, or paste the description below.`, 502) : e; }
+    catch (e: any) { if (e.closed) await q("update hunt.job set closed=true where id=$1", [j.id]); throw e instanceof Say && /^[a-z]/.test(e.message) ? new Say(`${j.portal} ${e.message}. Try again, or paste the description below.`, 502) : e; }
   }
-  await q("update job set description=$1, posted=$2, posted_about=$3, closes=$4, apply_url=$5 where id=$6", [j.description, j.posted, j.posted_about, j.closes, j.apply_url, j.id]);
+  await q("update hunt.job set description=$1, posted=$2, posted_about=$3, closes=$4, apply_url=$5 where id=$6", [j.description, j.posted, j.posted_about, j.closes, j.apply_url, j.id]);
   const { data: r, by } = await ai(user, `Prepare a job application for this candidate.\n${DATA} ${TRUTH}\n<resume>\n${cvText(p.cv).slice(0, 16_000)}\n</resume>\nFacts the candidate confirmed are true: ${JSON.stringify(p.confirmed)}\n<job>\nTitle: ${j.title}\nCompany: ${j.company}\nLocation: ${j.location}\n${j.description}\n</job>\nReply with only this JSON:\n{"keywords":[{"term":"skill, tool, qualification or method exactly as the job writes it, 1 to 3 words","also":["other spellings, such as an abbreviation"],"must":true}],"requirements":[{"need":"short","met":"yes|partly|no","proof":"where the resume shows it, or what is missing"}],"cv":${CV},"tips":["what this employer seems to value, and what the candidate should do about it"],"cover":"cover note, 120 to 170 words, plain and specific, no cliches","email":{"subject":"","body":"to the hiring team, 80 to 130 words, says the resume is attached, ends with name, phone and email from the resume"},"answers":[{"q":"a question the portal is likely to ask","a":"answer from the resume, or 'Fill in:' plus what is needed for notice period, current or expected pay and similar"}]}\nRules: 12 to 20 keywords, most important first. In cv, keep every job and degree, use the job's wording where the candidate truly has that experience, put the most relevant bullets and skills first, and leave out keywords they do not have. 4 to 8 requirements, up to 3 tips, 5 answers.`);
   const draft = normCv(r?.cv);
   if (!draft.experience.length && p.cv.experience.length) throw new Say("The AI's answer came back incomplete. Try again.", 502);
@@ -123,5 +123,5 @@ export async function tailor(user: string, jobId: string, pasted?: string): Prom
     requirements: arr(r.requirements).slice(0, 10).map(x => ({ need: str(x?.need), met: (["yes", "partly", "no"].includes(x?.met) ? x.met : "partly") as "yes", proof: str(x?.proof) })),
     tips: arr(r.tips).map(str).slice(0, 4), cover: str(r.cover), subject: str(r.email?.subject), body: str(r.email?.body), answers: arr(r.answers).slice(0, 8).map(x => ({ q: str(x?.q), a: str(x?.a) })),
   };
-  return (await one<Job>("update job set pack=$1, status=case when status in ('new','saved') then 'ready' else status end where id=$2 returning *, true as has_pack", [JSON.stringify(pack), j.id]))!;
+  return (await one<Job>("update hunt.job set pack=$1, status=case when status in ('new','saved') then 'ready' else status end where id=$2 returning *, true as has_pack", [JSON.stringify(pack), j.id]))!;
 }
