@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COUNTRIES, PORTALS, type Job, type Prefs } from "@/lib/types";
 import { JobPane } from "./job";
-import { Icon } from "./marks";
+import { Icon, Ring } from "./marks";
 import { Pager, Pages, useTurn } from "./pages";
 import { api, date, days, LABEL, posted, SENT_TABS, useHunt } from "./store";
 
@@ -23,7 +23,7 @@ function Search({ done }: { done: () => void }) {
     <label className="field">What job?<input value={roles} placeholder="For example: Accountant" title="Up to 3 job titles, with commas between them" onChange={e => setRoles(e.target.value)} /></label>
     <label className="field">Where?<input value={cities} placeholder={f.remote ? "Work from home" : "Any city"} title="Up to 3 cities, with commas between them" onChange={e => setCities(e.target.value)} /></label>
     <button type="button" className="filters" aria-expanded={more} onClick={() => setMore(!more)}><Icon n="filter" />Filters</button>
-    <button className="btn sun" disabled={hunting || !list(roles).length}>{hunting ? "Searching" : "Search"}</button>
+    <button className="btn go" disabled={hunting || !list(roles).length}>{hunting ? "Searching" : "Search"}</button>
     <div className={more ? "opts open" : "opts"}>
       <label>Country<select value={f.country} onChange={e => save({ country: e.target.value })}>{Object.entries(COUNTRIES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <label>Posted<select value={f.days} onChange={e => save({ days: +e.target.value })}>{[[1, "Since yesterday"], [3, "In the last 3 days"], [7, "In the last week"], [15, "In the last 15 days"], [30, "In the last month"]].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
@@ -59,9 +59,9 @@ export function Rows<T extends { id: string }>({ list, id, row, tail }: { list: 
   return <div className="pages" {...useTurn(by => go(now + by))}><div className="pagebox" ref={box}><ul className="cards">{per > 0 && list.slice(now * per, now * per + per).map(row)}</ul></div><Pager page={now} n={n} go={go} what="list">{tail}</Pager></div>;
 }
 
-export const Score = ({ n }: { n: number | null }) => n == null ? <span className="score none" title="Not compared with the resume yet"><b>–</b>match</span> : <span className={n >= 80 ? "score hi" : n >= 60 ? "score mid" : "score"} aria-label={`${n} percent match`}><b>{n}%</b>match</span>;
+export const Score = ({ n }: { n: number | null }) => n == null ? <span className="score none" title="Not compared with the resume yet"><b>–</b>match</span> : <span className={n >= 80 ? "score hi" : n >= 60 ? "score mid" : "score"} aria-label={`${n} percent match`}><b>{n}%{n >= 80 && <Ring />}</b>match</span>;
 
-function Row({ j, on, base, extra }: { j: Job; on: boolean; base: string; extra?: ReactNode }) {
+export function Row({ j, on, base, extra }: { j: Job; on: boolean; base: string; extra?: ReactNode }) {
   return <li><a href={`#${base}/${j.id}`} className={on ? "card on" : "card"} aria-current={on || undefined}>
     <Score n={j.score} />
     <span className="what"><b>{j.title}</b><span>{[j.company, j.location].filter(Boolean).join(", ")}</span>

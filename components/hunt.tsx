@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Job, Person, State } from "@/lib/types";
+import { Home } from "./home";
 import { Applications, Jobs } from "./jobs";
 import { Icon, Logo } from "./marks";
 import { AddResume, Resume } from "./resume";
@@ -8,18 +9,18 @@ import { AdminPage } from "./admin";
 import { Settings } from "./settings";
 import { api, Ctx, type Line, type Store } from "./store";
 
-const TABS = [["jobs", "Find jobs", "search"], ["applications", "Applied", "sent"], ["resume", "My resume", "resume"], ["settings", "Account", "account"]] as const;
+const TABS = [["home", "Home", "home"], ["jobs", "Find jobs", "search"], ["applications", "Applied", "sent"], ["resume", "My resume", "resume"], ["settings", "Account", "account"]] as const;
 const ADMIN = ["admin", "Admin", "admin"] as const;
 const MAIL: Record<string, string> = { added: "Gmail account connected.", cancelled: "Connecting Gmail was cancelled.", expired: "That took too long. Connect the account again.", permission: "Google did not give permission to send. Connect again and tick “Send email on your behalf”.", failed: "Google did not finish connecting. Try again.", off: "Gmail is not switched on for this site yet." };
 
 export function Hunt() {
-  const [s, setS] = useState<State>(), [fail, setFail] = useState(""), [hash, setHash] = useState("jobs"), [pid, setPid] = useState(""), [toast, setToast] = useState("");
+  const [s, setS] = useState<State>(), [fail, setFail] = useState(""), [hash, setHash] = useState("home"), [pid, setPid] = useState(""), [toast, setToast] = useState("");
   const [hunting, setHunting] = useState(false), [log, setLog] = useState<Line[]>([]), [huntError, setHuntError] = useState(""), [missed, setMissed] = useState<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const say = useCallback((t: string) => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(""), 6000); }, []);
   const reload = useCallback(async () => { try { setS(await api<State>("state")); } catch (e) { setFail((e as Error).message); } }, []);
   useEffect(() => {
-    const read = () => { setHash(location.hash.slice(1) || "jobs"); };
+    const read = () => { setHash(location.hash.slice(1) || "home"); };
     const m = new URLSearchParams(location.search).get("mail");
     if (m) { say(MAIL[m] || ""); history.replaceState(null, "", "/app#settings"); }
     try { setPid(localStorage.getItem("person") || ""); } catch { /* private window */ }
@@ -63,11 +64,12 @@ export function Hunt() {
   const [view, id] = hash.split("/"), need = !p && view !== "settings" && !(view === "admin" && s!.admin);
   return <Ctx.Provider value={store}><div className="app">
     <header className={id ? "top deep" : "top"}>
-      <a className="plain" href="#jobs"><Logo /></a>
+      <a className="plain" href="#home"><Logo /></a>
       <nav aria-label="Main">{(s!.admin ? [...TABS, ADMIN] : TABS).map(([k, t, i]) => <a key={k} href={"#" + k} aria-current={view === k ? "page" : undefined}><Icon n={i} />{t}</a>)}</nav>
       {s!.people.length > 1 && <label className="who">Jobs for <select value={p!.id} disabled={hunting} onChange={e => { store.pick(e.target.value); if (id) store.go(view); }}>{s!.people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
     </header>
-    {need ? <AddResume /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "admin" && s!.admin ? <AdminPage at={id} /> : view === "settings" || !p ? <Settings /> : <Jobs key={p!.id} id={id} />}
+    <h1 className="pagebar">{need || (view === "resume" && id === "new") ? "Add a resume" : ([...TABS, ADMIN].find(t => t[0] === view) || TABS[1])[1]}</h1>
+    {need ? <AddResume /> : view === "home" ? <Home key={p!.id} /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "admin" && s!.admin ? <AdminPage at={id} /> : view === "settings" || !p ? <Settings /> : <Jobs key={p!.id} id={id} />}
     <div className="toast" role="status" aria-live="polite" hidden={!toast}>{toast}<button aria-label="Dismiss" onClick={() => setToast("")}>×</button></div>
   </div></Ctx.Provider>;
 }

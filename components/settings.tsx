@@ -8,7 +8,7 @@ const auth = createAuthClient();
 export function Settings() {
   const { s, reload, say, go } = useHunt(), [code, setCode] = useState(""), [pw, setPw] = useState(""), [del, setDel] = useState(false), [busy, setBusy] = useState(false);
   const act = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); await reload(); } catch (e) { say((e as Error).message); } setBusy(false); };
-  return <main className="screen"><h1>Account</h1><Pages two className="settings">
+  return <main className="screen"><h1 className="onphone">Account</h1><Pages two className="settings">
     <section>
       <h2>Send from your Gmail</h2>
       <p className="mute">Connect your Gmail to send applications from here. We can’t read your mail, and nothing is sent until you press Send.</p>

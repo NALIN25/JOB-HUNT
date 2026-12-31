@@ -61,7 +61,7 @@ function ResumeStep({ j, k, busy, again, next, save, confirm }: { j: Job; k: Pac
       {k.flags.length > 0 && <div className="tip"><p><b>Please check the yellow lines.</b> They have a number that isn’t in your own resume.</p><div className="row"><button className="btn line" onClick={() => save(k.cv).catch(e => say(e.message))}>They are correct</button><button className="btn line" onClick={() => setEdit(true)}>Change them</button></div></div>}
       <p className="count">Your resume now shows <b>{after.length} of {k.keywords.length}</b> things this job looks for{after.length > before.length ? `, up from ${before.length}` : ""}.</p>
       {missing.length > 0 && <div className="missing"><p><b>Do you know any of these?</b> Tap only what is true and we’ll add it.</p><ul>{missing.map(x => { const yes = p!.confirmed.includes(x.term); return <li key={x.term}><button className="chip" aria-pressed={yes} disabled={yes || busy === "fact"} onClick={() => confirm(x.term)}>{yes ? <Icon n="tick" /> : "+ "}{x.term}</button></li>; })}</ul>
-        {added && <button className="btn" disabled={!!busy} onClick={again}>{busy === "tailor" ? "Updating, about a minute" : "Update my resume"}</button>}</div>}
+        <button className="btn" disabled={!!busy || !added} onClick={again}>{busy === "tailor" ? "Updating, about a minute" : "Update my resume"}</button></div>}
       <label className="check"><input type="checkbox" checked={marks} onChange={e => setMarks(e.target.checked)} />Show what changed</label>
       <Sheet cv={k.cv} was={marks ? p!.cv : undefined} flags={k.flags} />
     </Pages>
