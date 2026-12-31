@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { covered, cvText } from "@/lib/cv";
+import { siteOf } from "@/lib/sites";
 import type { Job, Pack } from "@/lib/types";
 import { Score } from "./jobs";
+import { Marking } from "./loading";
 import { Icon } from "./marks";
 import { Pages } from "./pages";
 import { Editor, Sheet } from "./sheet";
@@ -16,14 +18,14 @@ const STEPS = [["about", "The job"], ["resume", "Your resume"], ["apply", "Apply
 type Step = (typeof STEPS)[number][0];
 export function JobPane({ job, back }: { job: Job; back: string }) {
   const { s, p, putJob, putPerson, dropJob, say, go } = useHunt(), done = SENT_TABS.includes(job.status);
-  const [full, setFull] = useState<Job | null>(null), [step, setStep] = useState<Step>(done && job.has_pack ? "apply" : "about"), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [paste, setPaste] = useState("");
+  const [full, setFull] = useState<Job | null>(null), [step, setStep] = useState<Step>(done && job.has_pack ? "apply" : "about"), [busy, setBusy] = useState(""), [err, setErr] = useState(""), [paste, setPaste] = useState(""), [play, setPlay] = useState(false);
   useEffect(() => { let on = true; api<Job>("job/" + job.id).then(j => on && setFull(j), e => on && setErr(e.message)); return () => { on = false; }; }, [job.id]);
   const j = full ? { ...full, status: job.status } : job, k = j.pack;
   const put = (x: Job) => { setFull(x); putJob({ ...x, pack: null, description: "" }); };
   const act = async (name: string, f: () => Promise<void>) => { setBusy(name); setErr(""); try { await f(); } catch (e) { setErr((e as Error).message); } setBusy(""); };
   const patch = (b: object) => api<Job>("job/" + j.id, "PATCH", b).then(put);
   const status = (v: string) => act("status", () => patch({ status: v }));
-  const tailor = (description?: string) => act("tailor", async () => { put(await api<Job>("job/" + j.id, "POST", { do: "tailor", description })); setPaste(""); setStep("resume"); say("Your resume for this job is ready. Have a look."); });
+  const tailor = (description?: string) => act("tailor", async () => { put(await api<Job>("job/" + j.id, "POST", { do: "tailor", description })); setPaste(""); setPlay(true); setStep("resume"); say("Your resume for this job is ready. Have a look."); });
   const link = /^https:/.test(j.apply_url || j.url) ? j.apply_url || j.url : "", wait = busy === "tailor";
   const facts = [j.pay || "Pay not given", j.exp && j.exp.replace("Yrs", "years"), posted(j), j.closes && `Closes ${date(j.closes)}`, `On ${j.portal}`].filter(Boolean);
   const sent = s.sent.filter(x => x.job_id === j.id);
@@ -36,7 +38,8 @@ export function JobPane({ job, back }: { job: Job; back: string }) {
     </header>
     <ol className="steps" role="tablist" aria-label="Steps">{STEPS.map(([v, t], i) => <li key={v} role="presentation"><button role="tab" aria-selected={step === v} disabled={v !== "about" && !k} onClick={() => setStep(v)}><i>{i + 1}</i>{t}</button></li>)}</ol>
     {err && <p className="err" role="alert">{err}</p>}
-    {full && step === "about" && <>
+    {wait && p && <Marking cv={p.cv} title={j.title} />}
+    {full && !wait && step === "about" && <>
       <Pages key={"a" + !!k}>
         {j.why && <p className="why"><b>Why it fits you</b>{dot(j.why)}</p>}
         {j.gap && <p className="why gap"><b>What may be missing</b>{dot(j.gap)}</p>}
@@ -45,25 +48,26 @@ export function JobPane({ job, back }: { job: Job; back: string }) {
         {!!k?.tips.length && <><h3>Good to know</h3><ul>{k.tips.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
         <h3>Job description</h3><p className="jd">{j.description || j.snippet || "Open the job page to read the full description. We read it for you when you get your application ready."}</p>
       </Pages>
-      <div className="foot">{k ? <button className="btn" onClick={() => setStep("resume")}>Next: your resume</button> : <button className="btn" disabled={!!busy || j.closed} onClick={() => tailor()}>{wait ? "Getting it ready, about a minute" : "Get my application ready"}</button>}{link && <a className="btn line" href={link} target="_blank" rel="noreferrer">See the job page</a>}{!k && !wait && <small>We write your resume and email for this job. Nothing is sent yet.</small>}</div>
+      <div className="foot">{k ? <button className="btn" onClick={() => setStep("resume")}>Next: your resume</button> : <button className="btn" disabled={!!busy || j.closed} onClick={() => tailor()}>Get my application ready</button>}{link && <a className="btn line" href={link} target="_blank" rel="noreferrer">See the job page</a>}{!k && <small>We write your resume and email for this job. Nothing is sent yet.</small>}</div>
     </>}
-    {k && p && step === "resume" && <ResumeStep key={k.cv.summary} j={j} k={k} busy={busy} again={() => tailor()} next={() => setStep("apply")} save={cv => patch({ pack: { cv } })} confirm={term => act("fact", async () => { putPerson(await api("person/" + p.id, "PATCH", { confirmed: [...p.confirmed, term] })); })} />}
-    {k && step === "apply" && <Apply j={j} k={k} put={put} link={link} applied={() => act("status", async () => { await patch({ status: "applied" }); say("Marked as applied. You’ll find it under Applied."); })} log={sent.length > 0 && <ul className="sentlog">{sent.map(x => <li key={x.id}><Icon n={x.state === "sent" ? "tick" : "hide"} />{x.state === "failed" ? "Not sent" : "Sent"} to {x.recipient} on {date(x.created_at)}{x.state !== "sent" && x.state !== "failed" ? ". Please check your Sent folder" : ""}</li>)}</ul>} />}
+    {k && p && !wait && step === "resume" && <ResumeStep play={play} setPlay={setPlay} key={k.cv.summary} j={j} k={k} busy={busy} again={() => tailor()} next={() => setStep("apply")} save={cv => patch({ pack: { cv } })} confirm={term => act("fact", async () => { putPerson(await api("person/" + p.id, "PATCH", { confirmed: [...p.confirmed, term] })); })} />}
+    {k && !wait && step === "apply" && <Apply j={j} k={k} put={put} link={link} applied={() => act("status", async () => { await patch({ status: "applied" }); say("Marked as applied. You’ll find it under Applied."); })} log={sent.length > 0 && <ul className="sentlog">{sent.map(x => <li key={x.id}><Icon n={x.state === "sent" ? "tick" : "hide"} />{x.state === "failed" ? "Not sent" : "Sent"} to {x.recipient} on {date(x.created_at)}{x.state !== "sent" && x.state !== "failed" ? ". Please check your Sent folder" : ""}</li>)}</ul>} />}
   </article>;
 }
 
-function ResumeStep({ j, k, busy, again, next, save, confirm }: { j: Job; k: Pack; busy: string; again: () => void; next: () => void; save: (cv: Pack["cv"]) => Promise<void>; confirm: (t: string) => void }) {
+function ResumeStep({ j, k, busy, again, next, save, confirm, play, setPlay }: { play: boolean; setPlay: (v: boolean) => void; j: Job; k: Pack; busy: string; again: () => void; next: () => void; save: (cv: Pack["cv"]) => Promise<void>; confirm: (t: string) => void }) {
   const { p, say } = useHunt(), [edit, setEdit] = useState(false), [marks, setMarks] = useState(true);
   const before = covered(k.keywords, cvText(p!.cv)), after = covered(k.keywords, cvText(k.cv)), missing = k.keywords.filter(x => !after.includes(x.term)), added = missing.some(x => p!.confirmed.includes(x.term));
   if (edit) return <Editor cv={k.cv} onCancel={() => setEdit(false)} onSave={async cv => { try { await save(cv); setEdit(false); say("Saved for this job."); } catch (e) { say((e as Error).message); } }} />;
   return <>
-    <Pages>
+    <Pages follow={play}>
       {k.flags.length > 0 && <div className="tip"><p><b>Please check the yellow lines.</b> They have a number that isn’t in your own resume.</p><div className="row"><button className="btn line" onClick={() => save(k.cv).catch(e => say(e.message))}>They are correct</button><button className="btn line" onClick={() => setEdit(true)}>Change them</button></div></div>}
+      <div className="meter" aria-hidden="true"><i style={{ width: `${before.length / Math.max(1, k.keywords.length) * 100}%` }} /><i className={play ? "grow" : ""} style={{ width: `${Math.max(0, after.length - before.length) / Math.max(1, k.keywords.length) * 100}%` }} /></div>
       <p className="count">Your resume now shows <b>{after.length} of {k.keywords.length}</b> things this job looks for{after.length > before.length ? `, up from ${before.length}` : ""}.</p>
       {missing.length > 0 && <div className="missing"><p><b>Do you know any of these?</b> Tap only what is true and we’ll add it.</p><ul>{missing.map(x => { const yes = p!.confirmed.includes(x.term); return <li key={x.term}><button className="chip" aria-pressed={yes} disabled={yes || busy === "fact"} onClick={() => confirm(x.term)}>{yes ? <Icon n="tick" /> : "+ "}{x.term}</button></li>; })}</ul>
-        <button className="btn" disabled={!!busy || !added} onClick={again}>{busy === "tailor" ? "Updating, about a minute" : "Update my resume"}</button></div>}
-      <label className="check"><input type="checkbox" checked={marks} onChange={e => setMarks(e.target.checked)} />Show what changed</label>
-      <Sheet cv={k.cv} was={marks ? p!.cv : undefined} flags={k.flags} />
+        <button className="btn" disabled={!!busy || !added} onClick={again}>Update my resume</button></div>}
+      <div className="row"><label className="check"><input type="checkbox" checked={marks} disabled={play} onChange={e => setMarks(e.target.checked)} />Show what changed</label>{marks && <button className="link" onClick={() => setPlay(!play)}>{play ? "Skip to the end" : "Watch the corrections"}</button>}</div>
+      <Sheet cv={k.cv} was={marks ? p!.cv : undefined} flags={k.flags} play={play && marks} done={() => setPlay(false)} />
     </Pages>
     <div className="foot"><button className="btn" onClick={next}>Next: apply</button><button className="btn line" onClick={() => setEdit(true)}>Edit</button><span className="files">Download <a href={`/api/file?job=${j.id}&kind=pdf`}>PDF</a><a href={`/api/file?job=${j.id}&kind=docx`}>Word</a></span></div>
   </>;
@@ -112,12 +116,12 @@ function Email({ j, k, put, log, applied }: { j: Job; k: Pack; put: (j: Job) => 
 }
 
 function Form({ j, k, put, applied, link }: { j: Job; k: Pack; put: (j: Job) => void; applied: () => void; link: string }) {
-  const { say } = useHunt(), [a, setA] = useState(k.answers), [cover, setCover] = useState(k.cover);
+  const { s, say } = useHunt(), at = siteOf(link), mine = at && s.accounts[at.name], [a, setA] = useState(k.answers), [cover, setCover] = useState(k.cover);
   const keep = () => api<Job>("job/" + j.id, "PATCH", { pack: { answers: a, cover } }).then(put, e => say(e.message));
   const C = ({ t, label }: { t: string; label: string }) => <button type="button" className="link" aria-label={`Copy ${label}`} onClick={() => copy(t, say)}>Copy</button>;
   return <><Pages className="form">
-    <ol className="todo"><li>Open the job site and start the application.</li><li>Upload <a href={`/api/file?job=${j.id}&kind=pdf`}>your resume for this job</a>.</li><li>Copy the answers below into the form and submit it.</li></ol>
-    <ul className="rows">{([["Name", k.cv.name], ["Email", k.cv.email], ["Phone", k.cv.phone], ["Location", k.cv.location], ...k.cv.links.map(l => ["Link", l])] as [string, string][]).filter(x => x[1]).map(([t, v]) => <li key={t + v}><b>{t}</b><span>{v}</span>{C({ t: v, label: t })}</li>)}</ul>
+    <ol className="todo"><li>{at ? <>Open the job on {at.name}. {mine?.has ? `Sign in with your ${at.name} account if it asks.` : <>You need a {at.name} account. <a href={at.login} target="_blank" rel="noreferrer">Sign in or join</a></>}</> : "Open the job site and start the application."}</li><li>Upload <a href={`/api/file?job=${j.id}&kind=pdf`}>your resume for this job</a>.</li><li>Copy the answers below into the form and submit it.</li></ol>
+    <ul className="rows">{([["Name", k.cv.name], ["Email", k.cv.email], ["Phone", k.cv.phone], ["Location", k.cv.location], ...k.cv.links.map(l => ["Link", l]), ...Object.entries(s.accounts).filter(([, x]) => x.has && x.url).map(([n, x]) => [n, x.url])] as [string, string][]).filter(x => x[1]).map(([t, v]) => <li key={t + v}><b>{t}</b><span>{v}</span>{C({ t: v, label: t })}</li>)}</ul>
     {a.map((x, i) => <label key={i} className={/^Fill in:/.test(x.a) ? "blank" : ""}><span className="row between">{x.q}{C({ t: x.a, label: x.q })}</span><textarea rows={1} value={x.a} onChange={e => setA(a.map((y, n) => n === i ? { ...y, a: e.target.value } : y))} onBlur={keep} /></label>)}
     <label><span className="row between">Cover letter{C({ t: cover, label: "cover letter" })}</span><textarea rows={5} value={cover} onChange={e => setCover(e.target.value)} onBlur={keep} /></label>
   </Pages>

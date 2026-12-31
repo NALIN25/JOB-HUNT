@@ -1,20 +1,9 @@
 import Link from "next/link";
+import { ADS } from "@/lib/ads";
 import { getUser } from "@/lib/auth";
 import { Logo, Ring } from "@/components/marks";
 
-const ADS: [string, string, string?][] = [
-  ["Accounts Executive", "Tally and GST filing. 2 to 4 years. Pune."],
-  ["Data Engineer", "Python, Airflow, SQL. 3 to 5 years. Bengaluru, hybrid. 18 to 24 lakh a year.", "hit"],
-  ["Store Manager", "Retail floor and stock. 5 years. Jaipur."],
-  ["Senior Java Architect", "12 years or more. Hyderabad."],
-  ["UI Designer", "Figma, design systems. 2 years. Remote."],
-  ["Analytics Engineer", "dbt, SQL, dashboards. 3 years. Remote, India.", "hit"],
-  ["Field Sales Officer", "Two-wheeler needed. Indore."],
-  ["HR Generalist", "Payroll and hiring. 4 years. Chennai."],
-  ["Nurse, Night Shift", "Registered. Kochi."],
-];
-
-const STEPS = [["Add your resume", "A PDF or Word file is enough."], ["See jobs that fit you", "From Naukri, Indeed, Workable and Himalayas."], ["Apply in a few taps", "Your resume and email are written for each job. You check them and send."]];
+const STEPS = [["Add your resume", "A PDF or Word file is enough."], ["See jobs that fit you", "From LinkedIn, Naukri, Indeed, company sites and more."], ["Apply in a few taps", "Your resume and email are written for each job. Send them yourself, or let your agent do it."]];
 
 export default async function Home() {
   const user = await getUser().catch(() => null), go = user ? "/app" : "/login?new=1";

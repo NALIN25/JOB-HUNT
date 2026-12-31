@@ -10,11 +10,11 @@ export async function api<T = any>(url: string, method = "GET", body?: object | 
   if (!r.ok) throw Object.assign(new Error(d?.error || "That did not finish. Try again."), { dup: d?.dup });
   return d as T;
 }
-export type Line = { id: number; what: string; result: string; done?: boolean };
+export type Line = { id: number; what: string; result: string; done?: boolean; jobs?: { title: string; company: string }[] };
 export type Store = {
   s: State; p?: Person; go: (hash: string) => void; reload: () => Promise<void>; say: (t: string) => void;
   pick: (id: string) => void; putPerson: (p: Person) => void; putJob: (j: Job) => void; dropJob: (id: string) => void;
-  hunt: (person?: string) => void; missed: string[]; hunting: boolean; log: Line[]; huntError: string;
+  hunt: (person?: string, agent?: boolean) => void; seen: () => void; putAccounts: (a: State["accounts"]) => void; missed: string[]; hunting: boolean; log: Line[]; huntError: string;
 };
 export const Ctx = createContext<Store>(null!);
 export const useHunt = () => useContext(Ctx);

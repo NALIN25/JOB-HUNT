@@ -79,6 +79,33 @@ create index if not exists event_at on hunt.event(at desc);
 -- Keys are the admin's alone now. Ones other people saved earlier can no longer be used, so they are not kept.
 delete from hunt.secret where exists (select 1 from hunt.admin) and user_id not in (select user_id from hunt.admin);
 
+-- The agent: what each person lets it do, and what it did. Adding the column also adds LinkedIn to searches saved before it existed.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema='hunt' and table_name='person' and column_name='rules') then
+    alter table hunt.person add column rules jsonb not null default '{}';
+    update hunt.person set prefs = jsonb_set(prefs, '{portals}', '["LinkedIn"]'::jsonb || coalesce(prefs->'portals', '[]'::jsonb)) where not coalesce(prefs->'portals', '[]'::jsonb) ? 'LinkedIn';
+  end if;
+end $$;
+alter table hunt.person add column if not exists agent_at timestamptz;
+alter table hunt.job add column if not exists tries int not null default 0;
+create table if not exists hunt.notice (
+  id bigint generated always as identity primary key,
+  user_id text not null references hunt."user"(id) on delete cascade,
+  person_id uuid not null references hunt.person(id) on delete cascade,
+  job_id uuid references hunt.job(id) on delete cascade,
+  kind text not null, text text not null, seen boolean not null default false, at timestamptz not null default now()
+);
+create index if not exists notice_user on hunt.notice(user_id, at desc);
+create table if not exists hunt.push (
+  endpoint text primary key, user_id text not null references hunt."user"(id) on delete cascade,
+  p256dh text not null, auth text not null, created_at timestamptz not null default now()
+);
+create index if not exists push_user on hunt.push(user_id);
+alter table hunt.site add column if not exists push_public text;
+alter table hunt.site add column if not exists push_private text;
+-- Which job sites a person has their own login for. Never a password.
+alter table hunt.setting add column if not exists accounts jsonb not null default '{}';
+
 -- The app reads the database only from its own server. On Supabase this keeps the public data API out too.
 alter table hunt."user" enable row level security;
 alter table hunt."session" enable row level security;
@@ -96,3 +123,5 @@ alter table hunt.admin enable row level security;
 alter table hunt.shared_key enable row level security;
 alter table hunt.site enable row level security;
 alter table hunt.event enable row level security;
+alter table hunt.notice enable row level security;
+alter table hunt.push enable row level security;

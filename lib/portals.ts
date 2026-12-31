@@ -52,19 +52,30 @@ export function parseNaukri(md: unknown): FoundJob[] {
 }
 
 type Step = { portal: string; q: string; city: string };
-const NEEDS_KEY = new Set(["Naukri", "Indeed", "Workable"]);
+const NEEDS_KEY = new Set(["LinkedIn", "Naukri", "Indeed", "Workable"]);
 export const needsKey = (s: Step) => NEEDS_KEY.has(s.portal);
 export function plan(p: Prefs): Step[] {
   const roles = p.roles.slice(0, 3), cities = p.remote || !p.cities.length ? [""] : p.cities.slice(0, 3);
-  return PORTALS.filter(n => p.portals.includes(n) && (n !== "Naukri" || p.country === "IN")).flatMap(portal => roles.flatMap(q => (portal === "Himalayas" ? [""] : cities).map(city => ({ portal, q, city }))));
+  return PORTALS.filter(n => p.portals.includes(n) && (n !== "Naukri" || p.country === "IN")).flatMap(portal => portal === "LinkedIn" ? [{ portal, q: roles.join(", "), city: cities.filter(Boolean).join(", ") }] : roles.flatMap(q => (portal === "Himalayas" ? [""] : cities).map(city => ({ portal, q, city }))));
 }
 
-export async function search(s: Step, p: Prefs, key: string): Promise<FoundJob[]> {
+export async function search(s: Step, p: Prefs, key: string, lean = false): Promise<FoundJob[]> {
   const { q, city } = s, country = COUNTRIES[p.country] || "India";
   if (s.portal === "Naukri") {
     const url = `https://www.naukri.com/${slug(q)}-jobs${city ? "-in-" + slug(city) : ""}?jobAge=${p.days}${p.remote ? "&wfhType=2" : ""}&experience=${Math.round(p.years)}`;
     const d = await firecrawl(key, { url, formats: ["markdown"], waitFor: 4000, includeTags: [".srp-jobtuple-wrapper"], excludeTags: ["img", "svg", "a.rating", "a.review", "a[href*=ambitionbox]", "a[title^=Posted]"] });
     return parseNaukri(d.markdown);
+  }
+  if (s.portal === "LinkedIn") {
+    // LinkedIn itself is never opened. Hirebase indexes jobs that employers posted on LinkedIn and on their own sites. One call covers every title and city; each job costs 4 credits.
+    const roles = p.roles.slice(0, 3), cities = city ? p.cities.slice(0, 3) : [];
+    const d = await provider(key, "hirebase", "jobs/search", { job_titles: roles, geo_locations: cities.length ? cities.map(c => ({ city: c, country })) : [{ country }], ...(p.remote ? { location_types: ["Remote"] } : {}), days_ago: p.days, sort_by: "date_posted", limit: lean ? 6 : 10 });
+    return arr(d.jobs).filter(j => !j.expired).map(j => {
+      const url = https(j.application_link), r = j.salary_annual || j.salary_range, yearly = !!j.salary_annual || j.salary_range?.period === "yearly", y = j.yoe_range;
+      return { portal: /^https:\/\/([a-z]+\.)?linkedin\.com\//.test(url) ? "LinkedIn" : "Company site", title: str(j.job_title), company: str(j.company_name), location: str(j.location_raw), mode: str(j.location_type).toLowerCase(), posted: day(j.date_posted), url, apply_url: url,
+        exp: y?.min != null ? `${y.min}${y.max ? "-" + y.max : "+"} Yrs` : "", pay: r?.min && yearly ? `${str(r.currency)} ${Number(r.min).toLocaleString("en")}${r.max ? " to " + Number(r.max).toLocaleString("en") : ""} a year` : "", pay_min: yearly ? +r?.min || 0 : 0,
+        tags: arr(j.skills).map(str).slice(0, 12), snippet: str(j.requirements_summary) || plain(j.description).slice(0, 300), description: plain(j.description).slice(0, 14_000) };
+    });
   }
   if (s.portal === "Indeed") {
     const d = await provider(key, "indeed-com", "jobs/search", { country: p.country, query: q, ...(city ? { location: city } : {}), ...(p.remote ? { remote: true } : {}), posted_within_days: p.days, limit: 14, include_attributes: false });

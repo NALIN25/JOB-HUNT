@@ -7,7 +7,12 @@ export type Cv = {
 };
 export type Prefs = { roles: string[]; cities: string[]; country: string; days: number; years: number; remote: boolean; portals: string[] };
 export type Review = { verdict: string; strengths: string[]; fixes: { level: "high" | "medium" | "low"; problem: string; fix: string }[] };
-export type Person = { id: string; name: string; cv: Cv; review: Review | null; prefs: Prefs; confirmed: string[]; file_name: string; daily: boolean; last_hunt: string | null; updated_at: string };
+export type Person = { id: string; name: string; cv: Cv; review: Review | null; prefs: Prefs; confirmed: string[]; file_name: string; daily: boolean; rules: Rules; agent_at: string | null; last_hunt: string | null; updated_at: string };
+/** What a person lets the agent do. `send` is "auto" only after they switch it on themselves. */
+export type Rules = { min: number; perDay: number; send: "ask" | "auto"; mailbox: string };
+export type Notice = { id: string; person_id: string; job_id: string | null; kind: "found" | "ready" | "sent" | "problem"; text: string; seen: boolean; at: string };
+/** Job sites with no official way to connect. The person says where they have a login. */
+export type Accounts = Record<string, { has: boolean; url: string }>;
 export type Keyword = { term: string; also: string[]; must: boolean };
 export type Pack = {
   cv: Cv; keywords: Keyword[]; requirements: { need: string; met: "yes" | "partly" | "no"; proof: string }[];
@@ -29,11 +34,11 @@ export type AiKind = "gemini" | "groq";
 export type KeyKind = AiKind | "firecrawl";
 /** `saved` was entered on the Admin page, `env` is set in the hosting settings. */
 export type KeyInfo = { kind: KeyKind; hint: string; model: string; saved: boolean; env: boolean; trouble: string; troubleAt: string | null };
-export type State = { user: { name: string; email: string }; people: Person[]; jobs: Job[]; mailboxes: Mailbox[]; sent: Sent[]; can: { ai: boolean; search: boolean }; googleOn: boolean; admin: boolean; claimable: boolean };
+export type State = { user: { name: string; email: string }; people: Person[]; jobs: Job[]; mailboxes: Mailbox[]; sent: Sent[]; can: { ai: boolean; search: boolean }; notices: Notice[]; accounts: Accounts; pushKey: string; googleOn: boolean; admin: boolean; claimable: boolean };
 export type Act = { kind: string; detail: string; at: string };
 export type Member = { id: string; name: string; email: string; joined: string; seen: string; google: boolean; resumes: number; searches: number; jobs: number; tailored: number; applied: number; emails: number; ai: number };
 export type Day = { day: string; n: number; searches: number; tailored: number; emails: number; people: number };
 export type Admin = { me: string; keys: KeyInfo[]; firstAi: AiKind; today: { ai: number; hunts: number }; members: Member[]; days: Day[]; recent: (Act & { user_id: string; name: string })[] };
 export type MemberMore = { resumes: { name: string; roles: string[]; cities: string[]; updated_at: string }[]; acts: Act[] };
 export const COUNTRIES: Record<string, string> = { IN: "India", US: "United States", GB: "United Kingdom", CA: "Canada", AU: "Australia", AE: "United Arab Emirates", SG: "Singapore", DE: "Germany", NL: "Netherlands", IE: "Ireland", FR: "France", ES: "Spain", IT: "Italy", CH: "Switzerland", SE: "Sweden", NZ: "New Zealand", ZA: "South Africa", MY: "Malaysia", PH: "Philippines", HK: "Hong Kong", JP: "Japan" };
-export const PORTALS = ["Naukri", "Indeed", "Workable", "Himalayas"];
+export const PORTALS = ["LinkedIn", "Naukri", "Indeed", "Workable", "Himalayas"];

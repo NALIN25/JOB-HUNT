@@ -11,11 +11,12 @@ export function Home() {
   const open = mine.filter(j => !SENT_TABS.includes(j.status) && !j.closed).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), best = open.filter(j => (j.score ?? 0) >= 80), ready = open.filter(j => j.status === "ready");
   const sent = n(j => SENT_TABS.includes(j.status)), talks = n(j => j.status === "interview" || j.status === "offer"), late = mine.filter(j => j.status === "applied" && j.applied_on && days(j.applied_on) >= 7);
   const fresh = best.find(j => j.status !== "ready"), high = p!.review?.fixes.filter(f => f.level === "high").length || 0;
-  const next: [string, string, "sent" | "search" | "resume" | "tick"][] = [];
+  const next: [string, string, "sent" | "search" | "resume" | "tick" | "agent"][] = [];
   if (hunting) next.push(["See how the search is going", "#jobs", "search"]);
   if (ready.length) next.push([`Send ${say(ready.length, "application that is ready", "applications that are ready")}`, "#jobs/" + ready[0].id, "sent"]);
   if (late.length) next.push([`Follow up on ${say(late.length, "job", "jobs")} with no reply for a week`, "#applications/" + late[0].id, "sent"]);
   if (fresh) next.push([`Apply for ${fresh.title}`, "#jobs/" + fresh.id, "tick"]);
+  if (!p!.daily) next.push(["Switch on your agent to do this every morning", "#agent", "agent"]);
   if (high) next.push([`Fix ${say(high, "thing", "things")} in your resume first`, "#resume", "resume"]);
   if (!mine.length && !hunting) next.push(["Search for your first jobs", "#jobs", "search"]);
   const stand: [string, number][] = [["Jobs found", mine.length], ["Great match", n(j => (j.score ?? 0) >= 80)], ["Resume ready", n(j => j.has_pack)], ["Applied", sent], ["Interview", talks]], top = Math.max(1, mine.length);

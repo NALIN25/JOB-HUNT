@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COUNTRIES, PORTALS, type Job, type Prefs } from "@/lib/types";
 import { JobPane } from "./job";
+import { Printing } from "./loading";
 import { Icon, Ring } from "./marks";
 import { Pager, Pages, useTurn } from "./pages";
 import { api, date, days, LABEL, posted, SENT_TABS, useHunt } from "./store";
@@ -28,24 +29,18 @@ function Search({ done }: { done: () => void }) {
       <label>Country<select value={f.country} onChange={e => save({ country: e.target.value })}>{Object.entries(COUNTRIES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
       <label>Posted<select value={f.days} onChange={e => save({ days: +e.target.value })}>{[[1, "Since yesterday"], [3, "In the last 3 days"], [7, "In the last week"], [15, "In the last 15 days"], [30, "In the last month"]].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
       <label>My experience<select value={Math.round(f.years)} onChange={e => save({ years: +e.target.value })}>{Array.from({ length: 41 }, (_, i) => <option key={i} value={i}>{i === 0 ? "Fresher" : i === 1 ? "1 year" : `${i} years`}</option>)}</select></label>
-      <fieldset><legend>Look on</legend>{PORTALS.map(n => { const off = PLACE[n] && !PLACE[n](f); return <label key={n} className="check"><input type="checkbox" checked={f.portals.includes(n) && !off} disabled={off} onChange={e => save({ portals: e.target.checked ? [...f.portals, n] : f.portals.filter(x => x !== n) })} />{n}{off && " (India only)"}</label>; })}</fieldset>
-      <fieldset><label className="check"><input type="checkbox" checked={f.remote} onChange={e => save({ remote: e.target.checked })} />Work from home only</label>
-        <label className="check"><input type="checkbox" checked={p!.daily} onChange={async e => { try { putPerson(await api("person/" + p!.id, "PATCH", { daily: e.target.checked })); } catch (x) { say((x as Error).message); } }} />Search for me every morning</label></fieldset>
+      <fieldset><legend>Look on</legend>{PORTALS.map(n => { const off = PLACE[n] && !PLACE[n](f); return <label key={n} className="check"><input type="checkbox" checked={f.portals.includes(n) && !off} disabled={off} onChange={e => save({ portals: e.target.checked ? [...f.portals, n] : f.portals.filter(x => x !== n) })} />{n === "LinkedIn" ? "LinkedIn and company sites" : n}{off && " (India only)"}</label>; })}</fieldset>
+      <fieldset><label className="check"><input type="checkbox" checked={f.remote} onChange={e => save({ remote: e.target.checked })} />Work from home only</label></fieldset>
       <button type="button" className="btn done" onClick={() => setMore(false)}>Done</button>
     </div>
   </form>;
 }
 
-/** The search as it runs, one line for each job site. */
 function Progress({ any }: { any: boolean }) {
-  const { p, hunting, log, huntError } = useHunt(), sites = [...new Set(log.filter(l => l.what.includes(": ")).map(l => l.what.split(": ")[0]))], fit = log.find(l => !l.what.includes(": "));
-  if (!hunting) return <div className="calm">
+  const { p, hunting, log, huntError } = useHunt();
+  if (hunting) return <Printing log={log} />;
+  return <div className="calm">
     {huntError ? <p className="err" role="alert">{huntError}</p> : any ? <p>Choose a job from the list to see more about it.</p> : <><h2>No jobs yet</h2><p>Check the job and the place above, then press Search. We compare each job with {p!.name}’s resume and put the best ones first.</p></>}
-  </div>;
-  return <div className="calm run" aria-live="polite">
-    <h2>{fit ? "Checking which jobs fit you" : "Looking for jobs"}</h2><p>This takes about a minute. You can look around while it runs.</p>
-    <ul>{sites.map(n => { const mine = log.filter(l => l.what.startsWith(n + ": ")), busy = !fit && mine.some(l => !l.done), got = mine.reduce((a, l) => a + (parseInt(l.result) || 0), 0), dead = mine.every(l => /not answer/.test(l.result)); return <li key={n} className={busy ? "busy" : "ok"}><i>{!busy && !dead && <Icon n="tick" />}</i><b>{n}</b><span>{busy ? "Looking" : dead ? "Not available now" : got ? `${got} jobs` : "Nothing new"}</span></li>; })}
-      <li className={fit && !fit.done ? "busy" : fit ? "ok" : ""}><i>{fit?.done && <Icon n="tick" />}</i><b>Best matches first</b><span>{fit && !fit.done ? "Comparing" : ""}</span></li></ul>
   </div>;
 }
 

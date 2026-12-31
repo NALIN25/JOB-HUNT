@@ -1,6 +1,7 @@
 "use client";
 import { useState, type DragEvent } from "react";
 import type { Person } from "@/lib/types";
+import { Marking } from "./loading";
 import { Pages } from "./pages";
 import { Editor, Sheet } from "./sheet";
 import { Icon } from "./marks";
@@ -15,9 +16,10 @@ function Upload({ id, onDone }: { id?: string; onDone: (p: Person) => void }) {
     try { onDone(await api<Person>("person", "POST", f)); } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) send(f); };
+  if (busy) return <Marking />;
   return <div>
     <label className={over ? "drop over" : "drop"} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
-      <Icon n="resume" /><b>{busy ? "Reading your resume" : "Choose your resume"}</b><span>{busy ? "This takes about a minute." : "Or drop the file here. PDF or Word, up to 4 MB."}</span>
+      <Icon n="resume" /><b>Choose your resume</b><span>Or drop the file here. PDF or Word, up to 4 MB.</span>
       <input type="file" accept=".pdf,.docx,.txt,.md" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ""; }} />
     </label>
     {err && <p className="err" role="alert">{err}</p>}

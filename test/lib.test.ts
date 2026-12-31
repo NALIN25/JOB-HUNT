@@ -6,7 +6,7 @@ import { docx, pdf, readUpload } from "../lib/files.ts";
 import { isEmail, mime } from "../lib/gmail.ts";
 import { daysAgo, https, parseNaukri, plain, plan } from "../lib/portals.ts";
 import { appSecret, pgConfig } from "../lib/pg-config.mjs";
-import { grounded } from "../lib/truth.ts";
+import { applyEmail, grounded, hasBlank } from "../lib/truth.ts";
 
 process.env.ENCRYPTION_KEY = "x".repeat(40);
 const cv = normCv({ name: "Asha Rao", email: "asha@example.com", skills: ["SQL", "Python"], experience: [{ title: "Analyst", company: "Example Ltd", dates: "2021 - 2024", bullets: ["Built 12 reports in SQL"] }, { title: "Intern", company: "Sample Co", dates: "2020", bullets: ["Cleaned data"] }], education: [{ degree: "BSc", school: "State College", dates: "2020" }] });
@@ -70,4 +70,17 @@ test("Supabase is reached over checked TLS, and wrong addresses say what to fix"
   assert.ok(!c.connectionString!.includes("sslmode")); assert.ok((c.ssl as { ca: string[] }).ca.at(-1)!.includes("BEGIN CERTIFICATE"));
   assert.equal(pgConfig("postgres://u:p@localhost/db").ssl, undefined);
   assert.throws(() => pgConfig("postgresql://postgres.abc:[YOUR-PASSWORD]@x.pooler.supabase.com:6543/postgres"), /database password/);
+});
+
+test("the agent writes only to an address meant for applications", () => {
+  assert.equal(applyEmail("Send your resume to talent@example.com today."), "talent@example.com");
+  assert.equal(applyEmail("Questions about privacy@example.com or no-reply@example.com."), "");
+  assert.equal(applyEmail("If you need an accommodation for a disability, write to hr@example.com."), "");
+  assert.equal(applyEmail("Beware of fraud, we never ask for money: hr@example.com."), "");
+  assert.ok(hasBlank("Dear [name]") && !hasBlank("Dear team"));
+});
+test("LinkedIn jobs take one search for every title and city", () => {
+  const steps = plan({ roles: ["Analyst", "Engineer"], cities: ["Pune", "Mumbai"], country: "IN", days: 7, years: 2, remote: false, portals: ["LinkedIn", "Indeed"] });
+  assert.equal(steps.filter(s => s.portal === "LinkedIn").length, 1);
+  assert.equal(steps.filter(s => s.portal === "Indeed").length, 4);
 });

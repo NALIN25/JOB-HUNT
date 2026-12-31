@@ -22,7 +22,7 @@ export function useTurn(turn: (by: number) => void) {
 }
 
 /** Lays content of any length out as pages that fit the space it is given, so nothing has to scroll. */
-export function Pages({ children, two, className = "", tail }: { children: ReactNode; two?: boolean; className?: string; tail?: ReactNode }) {
+export function Pages({ children, two, className = "", tail, follow }: { children: ReactNode; follow?: boolean; two?: boolean; className?: string; tail?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), flow = useRef<HTMLDivElement>(null), [page, setPage] = useState(0), [n, setN] = useState(1), [w, setW] = useState(0);
   const measure = useCallback(() => {
     const b = box.current, f = flow.current; if (!b || !f || !b.clientWidth) return;
@@ -38,13 +38,17 @@ export function Pages({ children, two, className = "", tail }: { children: React
     return () => { r.disconnect(); m.disconnect(); };
   }, [measure]);
   const at = Math.min(page, n - 1), go = (p: number) => setPage(Math.max(0, Math.min(n - 1, p)));
-  return <div className={`pages ${className}`} {...useTurn(by => go(at + by))}>
+  // While the red pen is writing, the page turns with it, unless the reader turns it first.
+  const free = useRef(false), was = useRef(false), hand = (p: number) => { free.current = true; go(p); };
+  useEffect(() => { if (follow) free.current = false; else if (was.current && !free.current) setPage(0); was.current = !!follow; }, [follow]);
+  return <div className={`pages ${className}`} {...useTurn(by => hand(at + by))}
+    onAnimationStart={e => { if (!follow || free.current || !/^(strike|write)$/.test(e.animationName)) return; const x = (e.target as HTMLElement).getClientRects()[0]; if (x) go(Math.floor((x.left - flow.current!.getBoundingClientRect().left + 4) / (w + GAP))); }}>
     <div className="pagebox" ref={box}
       // Tabbing to a field, or finding text with the browser, turns to the page it is on.
       onFocus={e => { const x = e.target.getBoundingClientRect().left - flow.current!.getBoundingClientRect().left; box.current!.scrollLeft = 0; go(Math.floor((x + 4) / (w + GAP))); }}
       onScroll={e => { const b = e.currentTarget, by = Math.round(b.scrollLeft / (w + GAP)); b.scrollLeft = 0; b.scrollTop = 0; if (by) go(at + by); }}>
       <div className="flow" ref={flow} style={{ columnGap: GAP, transform: at ? `translateX(${-at * (w + GAP)}px)` : undefined }}>{children}</div>
     </div>
-    <Pager page={at} n={n} go={go}>{tail}</Pager>
+    <Pager page={at} n={n} go={hand}>{tail}</Pager>
   </div>;
 }

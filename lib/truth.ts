@@ -23,3 +23,16 @@ export function grounded(own: Cv, confirmed: string[], draft: Cv): { cv: Cv; fla
     if ((line.match(/\d+(?:[.,]\d+)*/g) || []).some(n => !nums.has(n))) flags.push(line);
   return { cv: { ...own, headline: draft.headline || own.headline, summary: draft.summary || own.summary, skills: skills.length ? skills : own.skills, experience, projects }, flags };
 }
+
+/** The address a job asks people to write to. Addresses for privacy, disability support, fraud reports and the like are never used. */
+export function applyEmail(text: string) {
+  for (const m of text.matchAll(/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi)) {
+    const near = text.slice(Math.max(0, m.index - 160), m.index);
+    if (/no-?reply|donotreply|privacy|accommodat|accessib|support|abuse|legal|press|media|fraud|compliance|grievance|dpo|unsubscribe|security/i.test(m[0].split("@")[0])) continue;
+    if (/accommodation|disabilit|fraud|scam|privacy|unsubscribe|never ask|do not (?:send|apply|email)/i.test(near)) continue;
+    return m[0];
+  }
+  return "";
+}
+/** Anything still left for the person to fill in. */
+export const hasBlank = (t: string) => /\[[^\]]{2,60}\]|Fill in:/.test(t);

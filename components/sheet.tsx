@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { diffWords, pairLines } from "@/lib/cv";
 import { Pages } from "./pages";
 import type { Cv } from "@/lib/types";
@@ -11,9 +11,19 @@ function Bullets({ now, was, flags }: { now: string[]; was?: string[]; flags: st
   const d = was ? pairLines(was, now) : { pairs: now.map(n => ({ now: n, was: n })), dropped: [] };
   return <ul>{d.pairs.map((b, i) => <li key={i} className={flags.includes(b.now) ? "flag" : undefined}><Red was={b.was} now={b.now} /></li>)}{d.dropped.map((b, i) => <li key={"d" + i}><del>{b}</del></li>)}</ul>;
 }
-export function Sheet({ cv, was, flags = [] }: { cv: Cv; was?: Cv; flags?: string[] }) {
+/** With `play`, the corrections are made one after another, as if by hand. */
+export function Sheet({ cv, was, flags = [], play, done }: { cv: Cv; was?: Cv; flags?: string[]; play?: boolean; done?: () => void }) {
+  const box = useRef<HTMLElement>(null), end = useRef(done);
+  useEffect(() => { end.current = done; });
+  useLayoutEffect(() => {
+    if (!play) return;
+    const list = [...box.current!.querySelectorAll<HTMLElement>("del, ins")], gap = Math.min(380, 11_000 / Math.max(1, list.length));
+    list.forEach((e, i) => e.style.setProperty("--d", `${500 + i * gap}ms`));
+    const t = setTimeout(() => end.current?.(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1900 + list.length * gap);
+    return () => clearTimeout(t);
+  }, [play]);
   const low = (a: string[]) => new Set(a.map(x => x.toLowerCase())), old = was && low(was.skills), cur = low(cv.skills);
-  return <article className="sheet">
+  return <article className={play ? "sheet play" : "sheet"} ref={box}>
     <h3>{cv.name}</h3>
     {(cv.headline || was?.headline) && <p className="hl"><Red was={was?.headline} now={cv.headline} /></p>}
     <p className="ct">{[cv.email, cv.phone, cv.location, ...cv.links].filter(Boolean).join("  |  ")}</p>
