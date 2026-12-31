@@ -23,6 +23,7 @@ function Key({ k, after }: { k: KeyInfo; after: () => Promise<void> }) {
     <div><b>{i.name}</b><span>{i.use}</span></div>
     <div>
       <p>{k.saved ? `Key ending ${k.hint}` : k.env ? "Set in the hosting settings" : "No key yet"}</p>
+      {k.trouble && k.troubleAt && <p className="mute">Last problem: {k.trouble.toLowerCase()}, {ago(k.troubleAt)}</p>}
       {k.saved && k.kind !== "firecrawl" && <label className="inline">Model <select value={k.model} disabled={busy} onFocus={() => { if (!models.length) api<{ models: string[] }>("admin?kind=" + k.kind).then(r => setModels(r.models), e => setErr(e.message)); }} onChange={e => { const model = e.target.value; act(async () => { await api("admin", "PUT", { kind: k.kind, model }); await after(); }); }}>{[...new Set([k.model, ...models])].map(m => <option key={m}>{m}</option>)}</select></label>}
       {open ? <form className="row" onSubmit={e => { e.preventDefault(); act(async () => { await api("admin", "PUT", { kind: k.kind, value: v.trim() }); setV(""); setOpen(false); await after(); say(`${i.name} key saved for everyone.`); }); }}>
         <input aria-label={`${i.name} API key`} type="password" autoComplete="off" placeholder="Paste the API key" value={v} onChange={e => setV(e.target.value)} /><button className="btn" disabled={busy || !v}>{busy ? "Checking" : "Save"}</button>
@@ -38,19 +39,12 @@ function Keys({ a, load }: { a: Admin; load: () => Promise<void> }) {
   const { say } = useHunt(), put = async (b: object, done: string) => { try { await api("admin", "PUT", b); await load(); say(done); } catch (e) { say((e as Error).message); } };
   return <Pages two className="settings">
     <section>
-      <h2>Keys for everyone</h2>
-      <p className="mute">Add each key once. Everyone who signs up uses it and nobody else can see it. You pay for that use.</p>
+      <h2>Keys for the whole site</h2>
+      <p className="mute">Add each key once. Everyone uses them and only you can change them. There is no limit for each person, so busy days use more of your credits.</p>
       <ul className="rows">{a.keys.map(k => <Key key={k.kind + k.hint} k={k} after={load} />)}</ul>
     </section>
     <section>
-      <fieldset className="pickone"><legend>AI to use first</legend>{(["gemini", "groq"] as const).map(k => <label key={k}><input type="radio" name="first" checked={a.firstAi === k} onChange={() => put({ firstAi: k }, `${INFO[k].name} is used first.`)} />{INFO[k].name}</label>)}<small>If one doesn’t answer, the other takes over when it has a key. Groq’s free plan is too small for long resumes, so Gemini is the safer first choice there.</small></fieldset>
-    </section>
-    <section className="keep">
-      <h2>Daily limit for each person</h2>
-      <p className="mute">Reading a resume or tailoring one job is one AI request. A search uses one or more to score what it finds. You have no limit yourself.</p>
-      <form className="limits" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); put({ limits: { ai: +f.get("ai")!, hunts: +f.get("hunts")! } }, "Limits saved."); }}>
-        <label>AI requests<input name="ai" type="number" min={0} max={1000} required defaultValue={a.limits.ai} /></label><label>Job searches<input name="hunts" type="number" min={0} max={1000} required defaultValue={a.limits.hunts} /></label><button className="btn">Save limits</button>
-      </form>
+      <fieldset className="pickone"><legend>AI to use first</legend>{(["gemini", "groq"] as const).map(k => <label key={k}><input type="radio" name="first" checked={a.firstAi === k} onChange={() => put({ firstAi: k }, `${INFO[k].name} is used first.`)} />{INFO[k].name}</label>)}<small>If one reaches its limit, fails or gives an empty answer, the other takes over by itself. Add both keys so there is always a second one.</small></fieldset>
     </section>
   </Pages>;
 }
@@ -73,7 +67,7 @@ function Overview({ a }: { a: Admin }) {
     <section>
       <h2>{count(m.length, "person has", "people have")} signed up</h2>
       <p>{did(x => +new Date(x.joined) > week)} joined and {did(x => +new Date(x.seen) > week)} used the site in the last 7 days.</p>
-      <ul className="steps">{steps.map(([t, n]) => <li key={t}><span>{t}</span><i><i style={{ width: `${m.length ? n / m.length * 100 : 0}%` }} /></i><b>{n}</b></li>)}</ul>
+      <ul className="funnel">{steps.map(([t, n]) => <li key={t}><span>{t}</span><i><i style={{ width: `${m.length ? n / m.length * 100 : 0}%` }} /></i><b>{n}</b></li>)}</ul>
     </section>
     <section className="keep">
       <h2>Last 14 days</h2>
@@ -118,13 +112,13 @@ function People({ a, id }: { a: Admin; id?: string }) {
     <section className="list" aria-label="People">
       <div className="tools"><input type="search" aria-label="Find a person" placeholder={`Find among ${count(a.members.length, "person", "people")}`} value={text} onChange={e => setText(e.target.value)} /></div>
       {!list.length && <p className="empty">Nobody matches.</p>}
-      <Rows key={text} list={list} id={id} row={m => <li key={m.id}><a href={"#admin/" + m.id} className={m.id === id ? "ad-row solo on" : "ad-row solo"} aria-current={m.id === id || undefined}><span className="what"><b>{m.name || "No name"}</b><span>{m.email}</span><span className="mute">{ago(m.seen)} · {count(m.jobs, "job")} · {m.tailored} tailored · {m.applied} applied</span></span></a></li>} tail={<span className="tail"><button className="link" onClick={() => csv(list)}>Download list</button></span>} />
+      <Rows key={text} list={list} id={id} row={m => <li key={m.id}><a href={"#admin/" + m.id} className={m.id === id ? "card solo on" : "card solo"} aria-current={m.id === id || undefined}><span className="what"><b>{m.name || "No name"}</b><span>{m.email}</span><span className="mute">{ago(m.seen)} · {count(m.jobs, "job")} · {m.tailored} tailored · {m.applied} applied</span></span></a></li>} tail={<span className="tail"><button className="link" onClick={() => csv(list)}>Download list</button></span>} />
     </section>
     <section className="pane" aria-label="Selected person">{sel ? <One key={sel.id} m={sel} me={sel.id === a.me} /> : <p className="empty">Pick a person to see their resumes and what they did.</p>}</section>
   </div>;
 }
 
-const VIEWS = [["", "Overview"], ["people", "People"], ["keys", "Keys and limits"]];
+const VIEWS = [["", "Overview"], ["people", "People"], ["keys", "Keys"]];
 export function AdminPage({ at = "" }: { at?: string }) {
   const { reload } = useHunt(), [a, setA] = useState<Admin>(), [err, setErr] = useState("");
   const load = useCallback(async () => { try { setA(await api<Admin>("admin?tz=" + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"))); } catch (e) { setErr((e as Error).message); } }, []);

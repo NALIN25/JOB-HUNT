@@ -4,8 +4,9 @@ Upload a resume. Hunt Agent searches job portals, scores each job against the re
 
 - **Portals:** Naukri (India), Indeed, Workable, Himalayas (remote). Jobs from LinkedIn and company sites are added by pasting the description.
 - **For everyone:** anyone can sign up, and one login can hold resumes for several people.
-- **AI:** Google Gemini and Groq. The admin adds the keys once, and nobody else sees or needs them. If one AI fails, the other takes over.
-- **One screen:** nothing scrolls. Long lists and resumes turn like pages, with the arrows, the wheel or a swipe.
+- **AI:** Google Gemini and Groq. The admin adds the keys once, and nobody else sees or needs them. When one AI reaches its limit, fails or gives an empty answer, the other takes over, then other models of both.
+- **Job sites:** when one can't be reached, the others carry on, and Himalayas, which needs no key, stands in.
+- **Simple:** one screen, three steps for each job. Nothing scrolls. Long lists and resumes turn like pages, with Back and More, the wheel or a swipe.
 - **Gmail:** connect several accounts and choose one per application. Nothing is sent until you press Send.
 - **Honest resumes:** employers, titles, dates and degrees always come from the original. Skills it doesn't mention are removed unless the person confirms them. New numbers must be checked before sending.
 
@@ -15,13 +16,13 @@ Upload a resume. Hunt Agent searches job portals, scores each job against the re
 2. Go to [vercel.com/new](https://vercel.com/new), import this repository and deploy. The site shows a setup notice until the database is connected.
 3. In Supabase, open the organization's **Integrations**, choose **Vercel** and add a connection between the Supabase project and the Vercel project. This fills in the database address and a random secret, so there is nothing to paste.
 4. Redeploy. The build creates the tables.
-5. Open the site and create your own account. To become the admin, either set `ADMIN_CODE` in Vercel, redeploy and enter it in **Settings**, or run this once in Supabase's SQL editor:
+5. Open the site and create your own account. To become the admin, either set `ADMIN_CODE` in Vercel, redeploy and enter it on the **Account** page, or run this once in Supabase's SQL editor:
 
    ```sql
    insert into hunt.admin(user_id) select id from hunt."user" where email = 'you@example.com';
    ```
 
-6. On the **Admin** page, add the Gemini, Groq and Firecrawl keys. Everyone who signs up uses them, at your cost, within the daily limits you set there. The page also shows who uses the site and what they do.
+6. On the **Admin** page, add the Gemini, Groq and Firecrawl keys. Everyone who signs up uses them, at your cost and with no limit for each person. The page shows the last problem with each key, who uses the site and what they do.
 
 There is one admin, and it cannot be claimed again unless that account is deleted.
 

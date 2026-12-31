@@ -14,7 +14,7 @@ export type Line = { id: number; what: string; result: string; done?: boolean };
 export type Store = {
   s: State; p?: Person; go: (hash: string) => void; reload: () => Promise<void>; say: (t: string) => void;
   pick: (id: string) => void; putPerson: (p: Person) => void; putJob: (j: Job) => void; dropJob: (id: string) => void;
-  hunt: () => void; hunting: boolean; log: Line[]; huntError: string;
+  hunt: (person?: string) => void; missed: string[]; hunting: boolean; log: Line[]; huntError: string;
 };
 export const Ctx = createContext<Store>(null!);
 export const useHunt = () => useContext(Ctx);
@@ -23,5 +23,5 @@ const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 export const date = (d: string | null) => { if (!d) return ""; const [y, m, x] = d.slice(0, 10).split("-").map(Number); return `${x} ${M[m - 1]}${y === new Date().getFullYear() ? "" : " " + y}`; };
 export const days = (d: string) => { const [y, m, x] = d.slice(0, 10).split("-").map(Number), n = new Date(); return Math.round((+new Date(n.getFullYear(), n.getMonth(), n.getDate()) - +new Date(y, m - 1, x)) / 864e5); };
 export const posted = (j: Job) => { if (!j.posted) return "Date not given"; const n = days(j.posted); return n <= 0 ? "Posted today" : `Posted ${j.posted_about ? "around " : ""}${date(j.posted)}`; };
-export const LABEL: Record<Job["status"], string> = { new: "New", saved: "Saved", ready: "Ready to send", applied: "Applied", interview: "Interview", offer: "Offer", rejected: "Rejected", hidden: "Hidden" };
+export const LABEL: Record<Job["status"], string> = { new: "New", saved: "Saved", ready: "Ready to apply", applied: "Applied", interview: "Got an interview", offer: "Got an offer", rejected: "Not selected", hidden: "Hidden" };
 export const SENT_TABS: Job["status"][] = ["applied", "interview", "offer", "rejected"];

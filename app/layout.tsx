@@ -5,9 +5,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Hunt Agent", template: "%s · Hunt Agent" },
-  description: "Finds jobs that fit your resume, tailors it to each one, and sends the application from your own Gmail.",
+  description: "Add your resume, see the jobs that fit you and apply in a few taps.",
 };
-export const viewport: Viewport = { themeColor: "#ffe14d" };
+export const viewport: Viewport = { themeColor: "#1b3fd8" };
 export default function Layout({ children }: { children: ReactNode }) {
   return <html lang="en"><body>{children}</body></html>;
 }

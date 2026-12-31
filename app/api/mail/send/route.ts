@@ -19,7 +19,7 @@ export const POST = route(async (req, me) => {
   const job = await one<Job>("select * from hunt.job where id=$1 and user_id=$2", [uuid(b.job), me.id]);
   if (!box) throw new Say("Choose a connected Gmail account.");
   if (!job) throw new Say("This job no longer exists.", 404);
-  if (b.attach !== "none" && job.pack?.flags.length) throw new Say("The tailored resume has a number that isn’t on your own resume. Check the yellow lines in the Resume tab before sending.");
+  if (b.attach !== "none" && job.pack?.flags.length) throw new Say("The tailored resume has a number that isn’t on your own resume. Check the yellow lines under Your resume before sending.");
   const file = b.attach === "none" ? undefined : await resumeFile(me.id, { job: job.id }, b.attach === "docx" ? "docx" : "pdf");
   const refresh = open(box.token, me.id);
 

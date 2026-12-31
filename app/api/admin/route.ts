@@ -5,7 +5,7 @@ import { str } from "@/lib/cv";
 import { one, q } from "@/lib/db";
 import { Say } from "@/lib/errors";
 import type { Act, Day, Member } from "@/lib/types";
-import { adoptKeys, firstAi, getKey, isAdmin, keyList, kindOf, limits, saveKey } from "@/lib/keys";
+import { adoptKeys, firstAi, getKey, isAdmin, keyList, kindOf, saveKey } from "@/lib/keys";
 
 const adminRoute = (fn: (req: Request, me: Me) => Promise<unknown>) => route(async (req, me) => { if (!(await isAdmin(me.id))) throw new Say("Not found.", 404); return fn(req, me); });
 const hash = (s: string) => createHash("sha256").update(s).digest();
@@ -32,7 +32,7 @@ export const GET = adminRoute(async (req, me) => {
   }
   await adoptKeys(me.id);
   const tz = zone(u.get("tz"));
-  const [keys, first, free, used, members, days, recent] = await Promise.all([keyList(), firstAi(), limits(),
+  const [keys, first, used, members, days, recent] = await Promise.all([keyList(), firstAi(),
     q<{ kind: string; n: number }>("select kind, sum(n)::int n from hunt.usage_day where day=current_date group by kind"),
     q<Member>(`select u.id, u.name, u.email, u."createdAt" joined,
         greatest(u."createdAt", (select max("updatedAt") from hunt."session" where "userId"=u.id), (select max(at) from hunt.event where user_id=u.id)) seen,
@@ -48,16 +48,10 @@ export const GET = adminRoute(async (req, me) => {
       from generate_series((now() at time zone $1)::date - 13, (now() at time zone $1)::date, interval '1 day') d left join hunt.event e on (e.at at time zone $1)::date = d::date group by d order by d`, [tz]),
     q("select e.user_id, u.name, e.kind, e.detail, e.at from hunt.event e join hunt.\"user\" u on u.id=e.user_id order by e.at desc limit 60")]);
   const n = (k: string) => used.find(x => x.kind === k)?.n || 0;
-  return { me: me.id, keys, firstAi: first, limits: free, today: { ai: n("ai"), hunts: n("hunts") }, members, days, recent };
+  return { me: me.id, keys, firstAi: first, today: { ai: n("ai"), hunts: n("hunts") }, members, days, recent };
 });
 export const PUT = adminRoute(async req => {
   const b = await req.json();
-  if (b.limits) {
-    const [ai, hunts] = [b.limits.ai, b.limits.hunts].map(Number);
-    if (![ai, hunts].every(n => Number.isInteger(n) && n >= 0 && n <= 1000)) throw new Say("Use whole numbers from 0 to 1000.");
-    await q("insert into hunt.site(free_ai, free_hunts) values($1,$2) on conflict(only_one) do update set free_ai=$1, free_hunts=$2", [ai, hunts]);
-    return;
-  }
   if (b.firstAi) {
     if (!["gemini", "groq"].includes(b.firstAi)) throw new Say("Unknown AI.");
     await q("insert into hunt.site(first_ai) values($1) on conflict(only_one) do update set first_ai=$1", [b.firstAi]);

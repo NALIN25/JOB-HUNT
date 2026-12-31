@@ -87,7 +87,7 @@ export async function search(s: Step, p: Prefs, key: string): Promise<FoundJob[]
 /** Reads the full description from the portal. Throws Say with closed=true when the posting is gone. */
 export async function details(job: { portal: string; url: string }, key: string): Promise<Partial<FoundJob>> {
   const gone = () => Object.assign(new Say("This job has closed."), { closed: true });
-  const unread = new Say("The full description could not be read. Open the posting, copy the description and paste it below.");
+  const unread = new Say("The full details of this job could not be read. Open the job, copy its description and paste it below.");
   if (job.portal === "Naukri" && /^https:\/\/www\.naukri\.com\//.test(job.url)) {
     const d = await firecrawl(key, { url: job.url, formats: ["markdown"], waitFor: 3000 }), raw = d.metadata?.jsonLd;
     const ld = (Array.isArray(raw) ? raw : [raw]).flat().find((x: any) => x?.["@type"] === "JobPosting");

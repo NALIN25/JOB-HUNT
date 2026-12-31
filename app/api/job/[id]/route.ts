@@ -3,7 +3,7 @@ import { tailor } from "@/lib/agent";
 import { arr, normCv, str } from "@/lib/cv";
 import { note, one, q } from "@/lib/db";
 import { Say } from "@/lib/errors";
-import { getKey, spend } from "@/lib/keys";
+import { getKey, used } from "@/lib/keys";
 import { recruiters } from "@/lib/portals";
 import { STATUSES, type Job } from "@/lib/types";
 
@@ -32,7 +32,7 @@ export const POST = route(async (req, me, id) => {
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Say("Enter the company's website, such as example.com.");
   const fc = await getKey("firecrawl");
   if (!fc) throw new Say("Finding recruiters is not switched on for this site yet.");
-  await spend(me.id, "ai");
+  await used(me.id, "ai");
   const list = await recruiters(domain, fc.key).catch(e => { throw e instanceof Say && /^[A-Z]/.test(e.message) ? e : new Say("The people search did not answer. Try again.", 502); });
   return one("update hunt.job set contacts=$1 where id=$2 and user_id=$3 returning *, pack is not null as has_pack", [JSON.stringify(list), id, me.id]);
 });

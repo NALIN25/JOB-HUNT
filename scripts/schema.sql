@@ -65,6 +65,8 @@ create table if not exists hunt.shared_key (kind text primary key, value text no
 create table if not exists hunt.site (only_one boolean primary key default true check (only_one), free_ai int, free_hunts int);
 alter table hunt.site add column if not exists last_daily timestamptz;
 alter table hunt.site add column if not exists first_ai text;
+alter table hunt.shared_key add column if not exists trouble text;
+alter table hunt.shared_key add column if not exists trouble_at timestamptz;
 
 -- What each person did, for the Admin page. Kept for 180 days.
 create table if not exists hunt.event (

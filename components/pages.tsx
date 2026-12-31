@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 
 const GAP = 48;
 export const Pager = ({ page, n, go, what = "page", children }: { page: number; n: number; go: (p: number) => void; what?: string; children?: ReactNode }) => n < 2 && !children ? null : <nav className="pager" aria-label={`Turn the ${what}`}>
-  {n > 1 && <><button aria-label={`Previous ${what}`} disabled={page < 1} onClick={() => go(page - 1)}>←</button><span aria-live="polite">{page + 1} of {n}</span><button aria-label={`Next ${what}`} disabled={page >= n - 1} onClick={() => go(page + 1)}>→</button></>}{children}
+  {n > 1 && <><button aria-label={`Previous ${what}`} disabled={page < 1} onClick={() => go(page - 1)}>‹ Back</button><span aria-live="polite">{page + 1} of {n}</span><button aria-label={`Next ${what}`} disabled={page >= n - 1} onClick={() => go(page + 1)}>More ›</button></>}{children}
 </nav>;
 
 /** Turns pages with the wheel, a trackpad or a swipe, one page per gesture. */

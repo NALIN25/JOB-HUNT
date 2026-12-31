@@ -1,39 +1,30 @@
 import Link from "next/link";
 import { getUser } from "@/lib/auth";
-import { Logo, Ring } from "@/components/marks";
+import { Icon, Logo } from "@/components/marks";
 
-const ADS: [string, string, string?][] = [
-  ["Accounts Executive", "Tally and GST filing. 2 to 4 years. Pune."],
-  ["Data Engineer", "Python, Airflow, SQL. 3 to 5 years. Bengaluru, hybrid. 18 to 24 lakh a year.", "hit"],
-  ["Store Manager", "Retail floor and stock. 5 years. Jaipur."],
-  ["Senior Java Architect", "12 years or more. Hyderabad."],
-  ["UI Designer", "Figma, design systems. 2 years. Remote."],
-  ["Analytics Engineer", "dbt, SQL, dashboards. 3 years. Remote, India.", "hit"],
-  ["Field Sales Officer", "Two-wheeler needed. Indore."],
-  ["HR Generalist", "Payroll and hiring. 4 years. Chennai."],
-  ["Nurse, Night Shift", "Registered. Kochi."],
-];
+const JOBS: [number, string, string][] = [[94, "Data Analyst", "Pune · ₹9 to 14 lakh a year"], [88, "Accounts Executive", "Jaipur · ₹4 to 6 lakh a year"], [81, "Store Manager", "Kochi · Posted today"]];
+const STEPS = [["Add your resume", "A PDF or Word file is enough."], ["See jobs that fit you", "From Naukri, Indeed, Workable and Himalayas."], ["Apply in a few taps", "Your resume and email are written for each job. You check them and send."]];
 
 export default async function Home() {
   const user = await getUser().catch(() => null), go = user ? "/app" : "/login?new=1";
   return <div className="home">
     <main className="hero">
-      <nav className="wrap bar"><Logo /><Link href={user ? "/app" : "/login"}>{user ? "Open your jobs" : "Sign in"}</Link></nav>
+      <nav className="wrap bar"><Logo /><Link href={user ? "/app" : "/login"}>{user ? "Open my jobs" : "Sign in"}</Link></nav>
       <div className="wrap hero-in">
         <div>
-          <h1>It reads every ad. You see the ones worth circling.</h1>
-          <p>Upload your resume. Hunt Agent searches Naukri, Indeed, Workable and Himalayas, marks the jobs that fit you, rewrites your resume for each one and sends it from your own Gmail.</p>
-          <Link className="btn big" href={go}>{user ? "Open your jobs" : "Start with your resume"}</Link>
+          <h1>Find a job that fits you</h1>
+          <p>Add your resume once. Hunt Agent finds matching jobs, gets your resume ready for each one and helps you apply.</p>
+          <Link className="btn big" href={go}>{user ? "Open my jobs" : "Add my resume"}</Link>
         </div>
-        <div className="ads" role="img" aria-label="Illustration: a page of job ads with two circled in red pen">
-          {ADS.map(([t, d, hit]) => <div key={t} className={hit ? "ad hit" : "ad"}><b>{t}</b>{d}{hit && <Ring />}</div>)}
+        <div className="phone" role="img" aria-label="Example screen: three jobs with how well each one fits, and a button to apply">
+          <div className="p-top"><b>Jobs for you</b><span>Example</span></div>
+          {JOBS.map(([n, t, d]) => <div key={t} className="p-job"><span className={n >= 80 ? "score hi" : "score"}><b>{n}%</b>match</span><span><b>{t}</b>{d}</span></div>)}
+          <div className="p-go"><Icon n="tick" /> Resume ready <span className="btn">Apply</span></div>
         </div>
       </div>
     </main>
-    <footer className="ink"><div className="wrap three">
-      <p><b>Every change in red pen.</b> It never adds a job, date, degree or skill you haven’t told it about.</p>
-      <p><b>As many Gmail accounts as you use.</b> Nothing is sent until you press Send, and it can’t read your inbox.</p>
-      <p><b>A resume for each person.</b> Look for yourself and for a friend from one login.</p>
+    <footer className="how"><div className="wrap">
+      <ol>{STEPS.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}</ol>
       <Link href="/privacy">Privacy</Link>
     </div></footer>
   </div>;
