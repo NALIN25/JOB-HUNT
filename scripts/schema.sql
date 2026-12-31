@@ -64,6 +64,18 @@ create table if not exists hunt.admin (
 create table if not exists hunt.shared_key (kind text primary key, value text not null, hint text not null default '', model text not null default '');
 create table if not exists hunt.site (only_one boolean primary key default true check (only_one), free_ai int, free_hunts int);
 alter table hunt.site add column if not exists last_daily timestamptz;
+alter table hunt.site add column if not exists first_ai text;
+
+-- What each person did, for the Admin page. Kept for 180 days.
+create table if not exists hunt.event (
+  id bigint generated always as identity primary key,
+  user_id text not null references hunt."user"(id) on delete cascade,
+  kind text not null, detail text not null default '', at timestamptz not null default now()
+);
+create index if not exists event_user on hunt.event(user_id, at desc);
+create index if not exists event_at on hunt.event(at desc);
+-- Keys are the admin's alone now. Ones other people saved earlier can no longer be used, so they are not kept.
+delete from hunt.secret where exists (select 1 from hunt.admin) and user_id not in (select user_id from hunt.admin);
 
 -- The app reads the database only from its own server. On Supabase this keeps the public data API out too.
 alter table hunt."user" enable row level security;
@@ -81,3 +93,4 @@ alter table hunt.usage_day enable row level security;
 alter table hunt.admin enable row level security;
 alter table hunt.shared_key enable row level security;
 alter table hunt.site enable row level security;
+alter table hunt.event enable row level security;

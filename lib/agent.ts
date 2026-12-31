@@ -1,5 +1,5 @@
 import { ai } from "./ai";
-import { one, q } from "./db";
+import { note, one, q } from "./db";
 import { Say } from "./errors";
 import { arr, cvText, normCv, str } from "./cv";
 import { getKey, spend } from "./keys";
@@ -40,11 +40,11 @@ export async function hunt(user: string, personId: string, log: Log): Promise<nu
   const p = await one<Person>("select * from hunt.person where id=$1 and user_id=$2", [personId, user]);
   if (!p) throw new Say("This resume no longer exists.", 404);
   if (!p.prefs.roles.length) throw new Say("Add at least one job title to search for.");
-  const all = plan(p.prefs), fc = await getKey(user, "firecrawl"), steps = fc ? all : all.filter(s => !needsKey(s));
+  const all = plan(p.prefs), fc = await getKey("firecrawl"), steps = fc ? all : all.filter(s => !needsKey(s));
   let id = 0;
-  if (steps.length < all.length) log({ id: id++, what: [...new Set(all.filter(needsKey).map(s => s.portal))].join(", "), result: "skipped, they need a Firecrawl key (Settings)", done: true });
-  if (!steps.length) throw new Say(fc ? "Choose at least one portal that covers this country." : "These portals need a Firecrawl key. Add one in Settings, or turn on Himalayas, which is free.");
-  if (fc && !fc.own && steps.some(needsKey)) await spend(user, "hunts");
+  if (steps.length < all.length) log({ id: id++, what: [...new Set(all.filter(needsKey).map(s => s.portal))].join(", "), result: "skipped, not switched on for this site yet", done: true });
+  if (!steps.length) throw new Say(fc ? "Choose at least one portal that covers this country." : "These portals are not switched on for this site yet. Turn on Himalayas, which works now.");
+  if (fc && steps.some(needsKey)) await spend(user, "hunts");
   const old = await q<{ title: string; company: string; url: string }>("select title, company, url from hunt.job where person_id=$1", [p.id]);
   const seen = new Set(old.map(keyOf)), urls = new Set(old.map(j => j.url)), found: FoundJob[] = [], cutoff = daysAgo(p.prefs.days + 1), queue = [...steps];
   let stop = "";
@@ -74,6 +74,7 @@ export async function hunt(user: string, personId: string, log: Log): Promise<nu
     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) on conflict do nothing`,
     [user, p.id, j.portal, j.title.slice(0, 300), j.company || "", j.location || "", j.mode || "", j.posted || null, !!j.posted_about, j.closes || null, j.pay || "", j.pay_min || 0, j.exp || "", j.url, j.apply_url || j.url, (j.snippet || "").slice(0, 600), JSON.stringify(j.tags || []), j.description || ""]);
   await q("update hunt.person set last_hunt=now() where id=$1", [p.id]);
+  await note(user, "search", `${p.prefs.roles.join(", ")}${p.prefs.cities.length ? " in " + p.prefs.cities.join(", ") : ""}: ${keep.length} new jobs`);
   await score(user, p, id++, log);
   if (stop && !keep.length) throw new Say(stop);
   return keep.length;
@@ -106,9 +107,9 @@ export async function tailor(user: string, jobId: string, pasted?: string): Prom
   if (!j || !p) throw new Say("This job no longer exists.", 404);
   if (pasted && pasted.trim().length > 100) j.description = pasted.trim().slice(0, 14_000);
   else if (!j.description) {
-    const fc = await getKey(user, "firecrawl");
-    if (!fc) throw new Say("Reading this job needs a Firecrawl key. Open the posting, copy the description and paste it below.");
-    if (!fc.own) await spend(user, "ai");
+    const fc = await getKey("firecrawl");
+    if (!fc) throw new Say("This job can't be read automatically yet. Open the posting, copy the description and paste it below.");
+    await spend(user, "ai");
     try { Object.assign(j, Object.fromEntries(Object.entries(await details(j, fc.key)).filter(([, v]) => v != null))); }
     catch (e: any) { if (e.closed) await q("update hunt.job set closed=true where id=$1", [j.id]); throw e instanceof Say && /^[a-z]/.test(e.message) ? new Say(`${j.portal} ${e.message}. Try again, or paste the description below.`, 502) : e; }
   }
@@ -123,5 +124,6 @@ export async function tailor(user: string, jobId: string, pasted?: string): Prom
     requirements: arr(r.requirements).slice(0, 10).map(x => ({ need: str(x?.need), met: (["yes", "partly", "no"].includes(x?.met) ? x.met : "partly") as "yes", proof: str(x?.proof) })),
     tips: arr(r.tips).map(str).slice(0, 4), cover: str(r.cover), subject: str(r.email?.subject), body: str(r.email?.body), answers: arr(r.answers).slice(0, 8).map(x => ({ q: str(x?.q), a: str(x?.a) })),
   };
+  await note(user, "tailor", `${j.title}${j.company ? " at " + j.company : ""}`);
   return (await one<Job>("update hunt.job set pack=$1, status=case when status in ('new','saved') then 'ready' else status end where id=$2 returning *, true as has_pack", [JSON.stringify(pack), j.id]))!;
 }

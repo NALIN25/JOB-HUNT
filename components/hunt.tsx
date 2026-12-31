@@ -4,7 +4,8 @@ import type { Job, Person, State } from "@/lib/types";
 import { Applications, Jobs } from "./jobs";
 import { Logo } from "./marks";
 import { AddResume, Resume } from "./resume";
-import { AdminPage, Settings } from "./settings";
+import { AdminPage } from "./admin";
+import { Settings } from "./settings";
 import { api, Ctx, type Line, type Store } from "./store";
 
 const TABS = [["jobs", "Jobs"], ["applications", "Applications"], ["resume", "Resume"], ["settings", "Settings"]];
@@ -67,7 +68,7 @@ export function Hunt() {
         {s!.people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="+">Add another person</option>
       </select>}
     </header>
-    {need ? <AddResume /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "admin" && s!.admin ? <AdminPage /> : view === "settings" || !p ? <Settings /> : <Jobs key={p!.id} id={id} />}
+    {need ? <AddResume /> : view === "applications" ? <Applications id={id} /> : view === "resume" ? (id === "new" ? <AddResume /> : <Resume key={p!.id} />) : view === "admin" && s!.admin ? <AdminPage at={id} /> : view === "settings" || !p ? <Settings /> : <Jobs key={p!.id} id={id} />}
     <div className="toast" role="status" aria-live="polite" hidden={!toast}>{toast}<button aria-label="Dismiss" onClick={() => setToast("")}>×</button></div>
   </div></Ctx.Provider>;
 }

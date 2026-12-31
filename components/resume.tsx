@@ -19,17 +19,17 @@ function Upload({ id, onDone }: { id?: string; onDone: (p: Person) => void }) {
       <b>{busy ? "Reading the resume. This takes up to a minute." : "Choose a resume or drop it here"}</b><span>PDF, Word or text, up to 4 MB</span>
       <input type="file" accept=".pdf,.docx,.txt,.md" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ""; }} />
     </label>
-    {err && <p className="err" role="alert">{err} {/key/i.test(err) && <a href="#settings">Open Settings</a>}</p>}
+    {err && <p className="err" role="alert">{err}</p>}
     <details><summary>Paste the text instead</summary><textarea aria-label="Resume text" rows={6} value={text} onChange={e => setText(e.target.value)} /><button className="btn" disabled={busy || text.trim().length < 200} onClick={() => send()}>Read this text</button></details>
   </div>;
 }
 
 export function AddResume() {
-  const { s, putPerson, pick, go, say } = useHunt(), ai = s.keys.some(k => k.kind !== "firecrawl" && (k.own || k.shared));
+  const { s, putPerson, pick, go, say } = useHunt();
   return <main className="screen"><Pages className="slim">
     <h1>{s.people.length ? "Whose resume is this?" : "Start with a resume"}</h1>
     <p className="lead">{s.people.length ? "Each person gets their own search, job list and applications." : "The search, the scores and every tailored version come from it."}</p>
-    {!ai && <p className="note">First add a Gemini or Grok key, which does the reading and writing. <a href="#settings">Add a key in Settings</a></p>}
+    {!s.can.ai && <p className="note">{s.admin ? <>First add a Gemini or Groq key, which does the reading and writing. <a href="#admin/keys">Add a key</a></> : "The AI that reads resumes is not switched on for this site yet. Try again later."}</p>}
     <Upload onDone={p => { putPerson(p); pick(p.id); go("resume"); say("Resume added. Check it reads correctly, then search for jobs."); }} />
   </Pages></main>;
 }

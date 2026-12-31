@@ -31,19 +31,19 @@ function Sentence({ done }: { done?: () => void }) {
 
 /** What the empty side of the screen shows: the search as it runs, or what to do next. */
 function Progress({ any }: { any: boolean }) {
-  const { s, p, hunting, log, huntError } = useHunt(), fc = s.keys.find(k => k.kind === "firecrawl")!;
+  const { s, p, hunting, log, huntError } = useHunt();
   const tries = log.filter(l => l.what.includes(":")), dead = tries.filter(l => l.done && !/found/.test(l.result)).length;
   return <Pages className="pad">
     {huntError && <p className="err" role="alert">{huntError}</p>}
     {log.length > 0 && <><h2>{hunting ? "Searching the portals" : `Searched ${tries.length} times${dead ? `, ${dead} did not answer` : ""}`}</h2><ul className="log" aria-live="polite">{log.map(l => <li key={l.id} className={l.done ? "" : "live"}><span>{l.what}</span><span>{l.result}</span></li>)}</ul></>}
-    {!fc.own && !fc.shared && <p className="note">Naukri, Indeed and Workable need a Firecrawl key. <a href="#settings">Add one in Settings</a>. Himalayas works without it.</p>}
+    {!s.can.search && <p className="note">{s.admin ? <>Naukri, Indeed and Workable need a Firecrawl key. <a href="#admin/keys">Add one</a>. </> : "Naukri, Indeed and Workable are not switched on for this site yet. "}Himalayas works without it.</p>}
     {!hunting && <p className="mute">{any ? "Pick a job to see why it fits and what to change on the resume." : `Check the sentence above, then press Search now. Jobs that fit ${p!.name}’s resume are listed here with their dates and pay.`}</p>}
   </Pages>;
 }
 
 const ROW = 88;
 /** A list cut into pages of as many rows as fit. Opens on the page that holds the selected job. */
-function Rows({ list, id, row, tail }: { list: Job[]; id?: string; row: (j: Job) => ReactNode; tail?: ReactNode }) {
+export function Rows<T extends { id: string }>({ list, id, row, tail }: { list: T[]; id?: string; row: (j: T) => ReactNode; tail?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), [per, setPer] = useState(0), [page, setPage] = useState(0), at = list.findIndex(j => j.id === id);
   useEffect(() => { const f = () => setPer(Math.max(1, Math.floor(box.current!.clientHeight / ROW))), r = new ResizeObserver(f); r.observe(box.current!); f(); return () => r.disconnect(); }, []);
   useEffect(() => { if (at >= 0 && per) setPage(Math.floor(at / per)); }, [at, per]);

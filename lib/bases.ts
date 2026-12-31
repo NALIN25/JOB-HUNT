@@ -2,7 +2,7 @@
 const mock = process.env.VERCEL ? "" : process.env.MOCK_URL || "";
 export const BASE = {
   gemini: mock ? `${mock}/gemini` : "https://generativelanguage.googleapis.com/v1beta/openai",
-  grok: mock ? `${mock}/grok` : process.env.XAI_BASE_URL || "https://api.grok.com/v1",
+  groq: mock ? `${mock}/groq` : "https://api.groq.com/openai/v1",
   firecrawl: mock ? `${mock}/firecrawl` : "https://api.firecrawl.dev/v2",
   himalayas: mock ? `${mock}/himalayas` : "https://himalayas.app/jobs/api/search",
   googleAuth: mock ? `${mock}/google/auth` : "https://accounts.google.com/o/oauth2/v2/auth",

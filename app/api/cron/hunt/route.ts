@@ -14,6 +14,7 @@ export async function GET(req: Request) {
   } else if (!(await one("insert into hunt.site(last_daily) values(now()) on conflict(only_one) do update set last_daily=now() where site.last_daily is null or site.last_daily < now() - interval '20 hours' returning only_one"))) {
     return NextResponse.json({ done: 0, left: 0 });
   }
+  await q("delete from hunt.event where at < now() - interval '180 days'");
   const end = Date.now() + 180_000, due = await q<{ id: string; user_id: string }>("select id, user_id from hunt.person where daily and (last_hunt is null or last_hunt < now() - interval '18 hours') order by last_hunt nulls first");
   let done = 0;
   const run = async () => { for (let p; Date.now() < end && (p = due.shift());) try { await hunt(p.user_id, p.id, () => {}); done++; } catch (e) { console.error("daily search", p.id, (e as Error).message); } };

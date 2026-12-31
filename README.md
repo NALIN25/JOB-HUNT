@@ -4,7 +4,7 @@ Upload a resume. Hunt Agent searches job portals, scores each job against the re
 
 - **Portals:** Naukri (India), Indeed, Workable, Himalayas (remote). Jobs from LinkedIn and company sites are added by pasting the description.
 - **For everyone:** anyone can sign up, and one login can hold resumes for several people.
-- **AI:** Google Gemini and xAI Grok. The admin adds keys once for everyone, and anyone can use their own instead. If one AI fails, the other takes over.
+- **AI:** Google Gemini and Groq. The admin adds the keys once, and nobody else sees or needs them. If one AI fails, the other takes over.
 - **One screen:** nothing scrolls. Long lists and resumes turn like pages, with the arrows, the wheel or a swipe.
 - **Gmail:** connect several accounts and choose one per application. Nothing is sent until you press Send.
 - **Honest resumes:** employers, titles, dates and degrees always come from the original. Skills it doesn't mention are removed unless the person confirms them. New numbers must be checked before sending.
@@ -21,7 +21,7 @@ Upload a resume. Hunt Agent searches job portals, scores each job against the re
    insert into hunt.admin(user_id) select id from hunt."user" where email = 'you@example.com';
    ```
 
-6. On the **Admin** page, add the Gemini, Grok and Firecrawl keys. Everyone who signs up can use them, at your cost, within the daily limits you set there.
+6. On the **Admin** page, add the Gemini, Groq and Firecrawl keys. Everyone who signs up uses them, at your cost, within the daily limits you set there. The page also shows who uses the site and what they do.
 
 There is one admin, and it cannot be claimed again unless that account is deleted.
 

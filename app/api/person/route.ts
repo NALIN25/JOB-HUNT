@@ -1,6 +1,6 @@
 import { route, uuid } from "@/lib/api";
 import { readResume } from "@/lib/agent";
-import { one } from "@/lib/db";
+import { note, one } from "@/lib/db";
 import { Say } from "@/lib/errors";
 import { readUpload } from "@/lib/files";
 
@@ -21,5 +21,6 @@ export const POST = route(async (req, me) => {
     ? await one("update hunt.person set cv=$1, review=$2, file_name=$3, updated_at=now() where id=$4 and user_id=$5 returning *", [JSON.stringify(r.cv), JSON.stringify(r.review), name, id, me.id])
     : await one("insert into hunt.person(user_id, name, cv, review, prefs, file_name) values($1,$2,$3,$4,$5,$6) returning *", [me.id, r.cv.name || "New resume", JSON.stringify(r.cv), JSON.stringify(r.review), JSON.stringify(r.prefs), name]);
   if (!row) throw new Say("This resume no longer exists.", 404);
+  await note(me.id, "resume", `${r.cv.name || "New resume"}${id ? " (replaced)" : ""}`);
   return row;
 });

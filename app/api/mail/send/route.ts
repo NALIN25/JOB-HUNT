@@ -2,7 +2,7 @@ import { route, uuid } from "@/lib/api";
 import { resumeFile } from "@/lib/attach";
 import { open } from "@/lib/crypto";
 import { str } from "@/lib/cv";
-import { one, pool, q } from "@/lib/db";
+import { note, one, pool, q } from "@/lib/db";
 import { Say } from "@/lib/errors";
 import { isEmail, mime, send } from "@/lib/gmail";
 import type { Job } from "@/lib/types";
@@ -43,5 +43,6 @@ export const POST = route(async (req, me) => {
     throw e;
   }
   await q("update hunt.sent set state='sent' where id=$1", [id]);
+  await note(me.id, "email", `${job.title}${job.company ? " at " + job.company : ""}`);
   return one("update hunt.job set status=case when status in ('new','saved','ready') then 'applied' else status end, applied_on=coalesce(applied_on, current_date), pack=case when pack is null then null else pack || $1::jsonb end where id=$2 returning *, pack is not null as has_pack", [JSON.stringify({ to, subject, body }), job.id]);
 });

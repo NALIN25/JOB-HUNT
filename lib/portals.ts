@@ -18,8 +18,8 @@ export function plain(html: unknown) {
 async function firecrawl(key: string, body: object): Promise<any> {
   const r = await fetch(`${BASE.firecrawl}/scrape`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(75_000) }).catch(() => null);
   if (!r) throw new Say("did not answer in time", 502);
-  if (r.status === 401 || r.status === 403) throw new Say("Firecrawl did not accept the key. Check it in Settings.");
-  if (r.status === 402) throw new Say("The Firecrawl key has run out of credits.");
+  if (r.status === 401 || r.status === 403) throw new Say("Firecrawl did not accept the site's key. The admin needs to check it.");
+  if (r.status === 402) throw new Say("The site's Firecrawl key has run out of credits.");
   if (r.status === 429) throw new Say("is busy, try again in a minute", 429);
   const d = await r.json().catch(() => null);
   if (!r.ok || !d?.data) throw new Say("did not answer", 502);
