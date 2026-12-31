@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gist, isFar, normAim } from "../lib/aim.ts";
 import { covered, diffWords, normCv, pairLines } from "../lib/cv.ts";
 import { open, seal } from "../lib/crypto.ts";
 import { docx, pdf, readUpload } from "../lib/files.ts";
@@ -83,4 +84,22 @@ test("LinkedIn jobs take one search for every title and city", () => {
   const steps = plan({ roles: ["Analyst", "Engineer"], cities: ["Pune", "Mumbai"], country: "IN", days: 7, years: 2, remote: false, portals: ["LinkedIn", "Indeed"] });
   assert.equal(steps.filter(s => s.portal === "LinkedIn").length, 1);
   assert.equal(steps.filter(s => s.portal === "Indeed").length, 4);
+});
+test("long or very common titles never reach the job sites, short terms do", () => {
+  const p = { roles: ["SAP Finance and Controlling Solution Lead", "Tax Accountant"], cities: ["Pune"], country: "IN", days: 7, years: 5, remote: false, portals: ["LinkedIn", "Naukri", "Indeed", "Workable", "Himalayas"] };
+  const aim = normAim({ terms: ["SAP FICO", "Lead", "sap fico", "Technology Consultant", "FICO"], near: ["Pimpri", "Pune", "Poona"], areas: ["Pune"] }, p, "k");
+  assert.deepEqual(aim.terms, ["Tax Accountant", "SAP FICO", "FICO"]); assert.deepEqual(aim.near, ["Pimpri", "Poona"]);
+  const steps = plan(p, aim); assert.ok(steps.every(s => !/Lead/.test(s.q)));
+  assert.deepEqual(steps.find(s => s.portal === "LinkedIn")!.cities, ["Pune", "Pimpri", "Poona"]);
+  assert.ok(plan(p, aim, true).every(s => !s.city) && plan(p, aim, true).filter(s => s.portal === "Indeed").length === 1);
+  assert.deepEqual(normAim(null, { ...p, roles: ["Marketing"] }, "k").terms, ["Marketing"]);
+});
+test("a job in another city is told apart from one nearby, remote or without a place", () => {
+  const p = { roles: ["x"], cities: ["Gurugram"], country: "IN", days: 7, years: 5, remote: false, portals: [] }, aim = { key: "", terms: ["x"], near: ["Gurgaon", "Noida", "Delhi"], areas: ["Delhi NCR"] };
+  for (const location of ["Gurugram, Haryana", "Hybrid - Pune, Delhi / NCR", "Greater Noida", "", "India", "Hybrid - India", "Remote"]) assert.equal(isFar({ location }, p, aim), false, location);
+  assert.ok(isFar({ location: "Bengaluru" }, p, aim)); assert.ok(!isFar({ location: "Bengaluru", mode: "remote" }, p, aim)); assert.ok(!isFar({ location: "Bengaluru" }, { ...p, cities: [] }, aim));
+});
+test("scoring reads what a job needs, not the paragraphs about the company", () => {
+  const t = "About us. " + "We are great. ".repeat(100) + "Responsibilities: build reports. " + "More duties. ".repeat(100) + "Requirements: 5 years of SQL.", g = gist(t, 600);
+  assert.ok(g.length < 620 && g.startsWith("Responsibilities") && g.includes("5 years of SQL")); assert.equal(gist("short", 600), "short");
 });

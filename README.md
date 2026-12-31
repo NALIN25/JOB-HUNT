@@ -64,7 +64,8 @@ npm run dev
 
 - Very short windows, such as a phone on its side, do scroll, because the screen cannot fit there. So does the privacy page.
 - LinkedIn, Naukri, Indeed and company job systems such as Greenhouse and Lever offer no way for another app to apply for a job seeker, and Indeed forbids automating its form. The agent applies by email only, where a job gives an address. Other forms are filled in by the person. Hunt Agent prepares the answers and the resume but doesn't submit forms.
-- A search uses Firecrawl credits, mostly for LinkedIn jobs at 4 credits each: up to 40 for a search by hand and 24 for an agent round, plus the other job sites.
+- A search uses Firecrawl credits, mostly for LinkedIn jobs at 4 credits each: up to 32 for a search by hand and 20 for an agent round, plus the other job sites and the best jobs read in full. A search by hand that finds few good jobs looks wider, over the last month and then the whole country, and can use about 130 in all. It does that once in 12 hours.
+- The AI turns the resume and the typed titles into short search terms and nearby cities, kept with the person until those change. Jobs get a first score from what the list shows, at most 79. The best ones are then read in full and scored again. Jobs under 40 are kept under Weak matches, and the agent never prepares jobs outside the chosen cities.
 - The agent runs once a day on Vercel’s free plan. If a round was missed, it runs when the person opens the app.
 - There is no password reset by email yet. People who use Google sign-in don't need one.
 - PDF resumes support Latin letters only. Word files support every script.

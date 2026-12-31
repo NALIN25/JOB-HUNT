@@ -1,4 +1,4 @@
-import { COUNTRIES, PORTALS, type Contact, type FoundJob, type Prefs } from "./types.ts";
+import { COUNTRIES, PORTALS, type Aim, type Contact, type FoundJob, type Prefs } from "./types.ts";
 import { BASE } from "./bases.ts";
 import { Say } from "./errors.ts";
 import { arr, str } from "./cv.ts";
@@ -51,12 +51,22 @@ export function parseNaukri(md: unknown): FoundJob[] {
   });
 }
 
-type Step = { portal: string; q: string; city: string };
+export type Step = { portal: string; q: string; city: string; terms?: string[]; cities?: string[]; limit?: number };
 const NEEDS_KEY = new Set(["LinkedIn", "Naukri", "Indeed", "Workable"]);
 export const needsKey = (s: Step) => NEEDS_KEY.has(s.portal);
-export function plan(p: Prefs): Step[] {
-  const roles = p.roles.slice(0, 3), cities = p.remote || !p.cities.length ? [""] : p.cities.slice(0, 3);
-  return PORTALS.filter(n => p.portals.includes(n) && (n !== "Naukri" || p.country === "IN")).flatMap(portal => portal === "LinkedIn" ? [{ portal, q: roles.join(", "), city: cities.filter(Boolean).join(", ") }] : roles.flatMap(q => (portal === "Himalayas" ? [""] : cities).map(city => ({ portal, q, city }))));
+/**
+ * What to ask each site. Sites match words, so they get the short terms in `aim`, never long job titles.
+ * `wide` is the second look, over the whole country, and asks the dearer sites only once.
+ */
+export function plan(p: Prefs, aim?: Pick<Aim, "terms" | "near" | "areas">, wide = false): Step[] {
+  const terms = (aim?.terms.length ? aim.terms : p.roles).slice(0, 4), all = wide || p.remote || !p.cities.length, cities = all ? [""] : p.cities.slice(0, 3), max = (n: number) => terms.slice(0, wide ? Math.min(n, 1) : n);
+  return PORTALS.filter(n => p.portals.includes(n) && (n !== "Naukri" || p.country === "IN")).flatMap((portal): Step[] => {
+    if (portal === "LinkedIn") return [{ portal, q: terms.join(", "), city: cities.filter(Boolean).join(", "), terms, cities: all ? [] : [...cities, ...(aim?.near || []).slice(0, 6)] }];
+    // Naukri lists a whole area, such as Delhi NCR, under its own name.
+    if (portal === "Naukri") return terms.slice(0, 3).flatMap(q => [...new Set(cities.map((c, i) => c && (aim?.areas[i] || c)))].map(city => ({ portal, q, city })));
+    if (portal === "Himalayas") return wide ? [] : terms.slice(0, 3).map(q => ({ portal, q, city: "" }));
+    return max(2).flatMap(q => cities.map(city => ({ portal, q, city }))).slice(0, 4);
+  });
 }
 
 export async function search(s: Step, p: Prefs, key: string, lean = false): Promise<FoundJob[]> {
@@ -67,12 +77,12 @@ export async function search(s: Step, p: Prefs, key: string, lean = false): Prom
     return parseNaukri(d.markdown);
   }
   if (s.portal === "LinkedIn") {
-    // LinkedIn itself is never opened. Hirebase indexes jobs that employers posted on LinkedIn and on their own sites. One call covers every title and city; each job costs 4 credits.
-    const roles = p.roles.slice(0, 3), cities = city ? p.cities.slice(0, 3) : [];
-    const d = await provider(key, "hirebase", "jobs/search", { job_titles: roles, geo_locations: cities.length ? cities.map(c => ({ city: c, country })) : [{ country }], ...(p.remote ? { location_types: ["Remote"] } : {}), days_ago: p.days, sort_by: "date_posted", limit: lean ? 6 : 10 });
+    // LinkedIn itself is never opened. Hirebase indexes jobs that employers posted on LinkedIn and on their own sites. One call covers every term and city; each job costs 4 credits.
+    const cities = s.cities || [];
+    const d = await provider(key, "hirebase", "jobs/search", { job_titles: s.terms || [q], geo_locations: cities.length ? cities.map(c => ({ city: c, country })) : [{ country }], ...(p.remote ? { location_types: ["Remote"] } : {}), days_ago: p.days, sort_by: "relevance", limit: lean ? 5 : s.limit || 8 });
     return arr(d.jobs).filter(j => !j.expired).map(j => {
       const url = https(j.application_link), r = j.salary_annual || j.salary_range, yearly = !!j.salary_annual || j.salary_range?.period === "yearly", y = j.yoe_range;
-      return { portal: /^https:\/\/([a-z]+\.)?linkedin\.com\//.test(url) ? "LinkedIn" : "Company site", title: str(j.job_title), company: str(j.company_name), location: str(j.location_raw), mode: str(j.location_type).toLowerCase(), posted: day(j.date_posted), url, apply_url: url,
+      return { portal: /^https:\/\/([a-z]+\.)?linkedin\.com\//.test(url) ? "LinkedIn" : "Company site", title: str(j.job_title), company: str(j.company_name), location: arr(j.locations).length > 1 ? [...new Set(arr(j.locations).map(l => str(l?.city)).filter(Boolean))].slice(0, 6).join(", ") : str(j.location_raw) || str(j.locations?.[0]?.city), mode: str(j.location_type).toLowerCase(), posted: day(j.date_posted), url, apply_url: url,
         exp: y?.min != null ? `${y.min}${y.max ? "-" + y.max : "+"} Yrs` : "", pay: r?.min && yearly ? `${str(r.currency)} ${Number(r.min).toLocaleString("en")}${r.max ? " to " + Number(r.max).toLocaleString("en") : ""} a year` : "", pay_min: yearly ? +r?.min || 0 : 0,
         tags: arr(j.skills).map(str).slice(0, 12), snippet: str(j.requirements_summary) || plain(j.description).slice(0, 300), description: plain(j.description).slice(0, 14_000) };
     });

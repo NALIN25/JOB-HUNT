@@ -6,8 +6,10 @@ export type Cv = {
   education: { degree: string; school: string; dates: string; detail: string }[];
 };
 export type Prefs = { roles: string[]; cities: string[]; country: string; days: number; years: number; remote: boolean; portals: string[] };
+/** What the search really types into the job sites, worked out from the resume and the titles the person chose. */
+export type Aim = { key: string; terms: string[]; near: string[]; areas: string[] };
 export type Review = { verdict: string; strengths: string[]; fixes: { level: "high" | "medium" | "low"; problem: string; fix: string }[] };
-export type Person = { id: string; name: string; cv: Cv; review: Review | null; prefs: Prefs; confirmed: string[]; file_name: string; daily: boolean; rules: Rules; agent_at: string | null; last_hunt: string | null; updated_at: string };
+export type Person = { id: string; name: string; cv: Cv; review: Review | null; prefs: Prefs; confirmed: string[]; file_name: string; daily: boolean; rules: Rules; aim: Aim | null; agent_at: string | null; last_hunt: string | null; updated_at: string };
 /** What a person lets the agent do. `send` is "auto" only after they switch it on themselves. */
 export type Rules = { min: number; perDay: number; send: "ask" | "auto"; mailbox: string };
 export type Notice = { id: string; person_id: string; job_id: string | null; kind: "found" | "ready" | "sent" | "problem"; text: string; seen: boolean; at: string };
@@ -26,6 +28,7 @@ export type Job = {
   posted: string | null; posted_about: boolean; closes: string | null; pay: string; pay_min: number; exp: string;
   url: string; apply_url: string; snippet: string; tags: string[]; description: string; score: number | null; why: string; gap: string;
   status: Status; closed: boolean; applied_on: string | null; pack: Pack | null; contacts: Contact[] | null; created_at: string; has_pack: boolean;
+  /** Outside the cities the person asked for. */ far: boolean; /** Scored from the full description. */ checked: boolean;
 };
 export type FoundJob = Partial<Omit<Job, "id" | "person_id" | "has_pack">> & { portal: string; title: string; url: string };
 export type Mailbox = { id: string; email: string; broken: boolean };

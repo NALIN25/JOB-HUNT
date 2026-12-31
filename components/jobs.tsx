@@ -5,7 +5,7 @@ import { JobPane } from "./job";
 import { Printing } from "./loading";
 import { Icon, Ring } from "./marks";
 import { Pager, Pages, useTurn } from "./pages";
-import { api, date, days, LABEL, posted, SENT_TABS, useHunt } from "./store";
+import { api, date, days, LABEL, posted, SENT_TABS, useHunt, weak } from "./store";
 
 const PLACE: Record<string, (p: Prefs) => boolean> = { Naukri: p => p.country === "IN" };
 /** Two boxes and a button, like any job site. Everything else is under Filters. */
@@ -60,7 +60,7 @@ export function Row({ j, on, base, extra }: { j: Job; on: boolean; base: string;
   return <li><a href={`#${base}/${j.id}`} className={on ? "card on" : "card"} aria-current={on || undefined}>
     <Score n={j.score} />
     <span className="what"><b>{j.title}</b><span>{[j.company, j.location].filter(Boolean).join(", ")}</span>
-      <span className="mute">{extra || <>{(j.status === "saved" || j.status === "ready") && <em>{LABEL[j.status]}</em>}{j.closed && <em className="due">Closed</em>}{[j.pay, posted(j)].filter(Boolean).join(" · ")}</>}</span></span>
+      <span className="mute">{extra || <>{(j.status === "saved" || j.status === "ready") && <em>{LABEL[j.status]}</em>}{j.closed && <em className="due">Closed</em>}{j.far && <em>Other city</em>}{[j.pay, posted(j)].filter(Boolean).join(" · ")}</>}</span></span>
   </a></li>;
 }
 
@@ -81,12 +81,13 @@ function AddJob() {
   </form>;
 }
 
-const SHOW = [["open", "All"], ["saved", "Saved"], ["ready", "Ready to apply"], ["hidden", "Hidden"]];
+const SHOW = [["open", "All"], ["saved", "Saved"], ["ready", "Ready to apply"], ["hidden", "Hidden"], ["weak", "Weak matches"]];
 export function Jobs({ id }: { id?: string }) {
-  const { s, p, hunting, missed, huntError } = useHunt(), [sort, setSort] = useState("match"), [show, setShow] = useState("open");
+  const { s, p, hunting, missed, wider, huntError } = useHunt(), [sort, setSort] = useState("match"), [show, setShow] = useState("open");
   const all = s.jobs.filter(j => j.person_id === p!.id && !SENT_TABS.includes(j.status)), [asking, setAsking] = useState(!all.length);
-  const of = (k: string) => all.filter(j => k === "open" ? j.status !== "hidden" : j.status === k);
+  const of = (k: string) => all.filter(j => k === "open" ? j.status !== "hidden" && !weak(j) : k === "weak" ? weak(j) : j.status === k);
   const list = of(show).sort((a, b) => sort === "new" ? (b.posted || "").localeCompare(a.posted || "") : sort === "pay" ? b.pay_min - a.pay_min || (b.score ?? -1) - (a.score ?? -1) : (b.score ?? -1) - (a.score ?? -1));
+  const tabs = SHOW.filter(([k]) => k === "open" || k === show || of(k).length > 0);
   const add = id === "add", open = s.jobs.find(j => j.id === id), sel = open || (hunting || add ? undefined : list[0]), f = p!.prefs;
   // On a phone one part shows at a time: the search, the running search, the list or one job.
   const part = open || add ? "job" : hunting ? "run" : asking ? "ask" : "list";
@@ -95,12 +96,13 @@ export function Jobs({ id }: { id?: string }) {
     <div className="cols">
       <section className="list" aria-label="Jobs">
         <div className="tools">
-          <div className="chips" role="group" aria-label="Show">{SHOW.filter(([k]) => k === "open" || k === show || of(k).length > 0).map(([k, t]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{t} {of(k).length}</button>)}</div>
+          <div className="chips" role="group" aria-label="Show">{tabs.map(([k, t]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)}>{t} {of(k).length}</button>)}</div>
+          <select className="show" aria-label="Show" value={show} onChange={e => setShow(e.target.value)}>{tabs.map(([k, t]) => <option key={k} value={k}>{t} {of(k).length}</option>)}</select>
           <select aria-label="Order" value={sort} onChange={e => setSort(e.target.value)}><option value="match">Best match</option><option value="new">Newest</option><option value="pay">Highest pay</option></select>
         </div>
         {huntError && all.length > 0 && <p className="tip" role="alert">{huntError}</p>}
-        {missed.length > 0 && !hunting && <p className="tip">{missed.join(" and ")} could not be reached this time, so we searched the other sites.</p>}
-        {!list.length && <p className="empty">{all.length ? "No jobs here." : "Your jobs will show here."}</p>}
+        {(missed.length > 0 || wider) && !hunting && <p className="tip">{[wider && `Few jobs fit well, so we also looked at ${wider}.`, missed.length > 0 && `${missed.join(" and ")} could not be reached this time.`].filter(Boolean).join(" ")}</p>}
+        {!list.length && <p className="empty">{show === "open" && of("weak").length ? "None of the jobs found is close to your resume. The rest are under Weak matches." : all.length ? "No jobs here." : "Your jobs will show here."}</p>}
         <Rows key={sort + show} list={list} id={sel?.id} row={j => <Row key={j.id} j={j} on={j.id === sel?.id} base="jobs" />} tail={<span className="tail"><a href="#jobs/add">Add a job</a>{all.length > 0 && <button className="link" onClick={() => csv(list, p!.name)}>Download</button>}</span>} />
       </section>
       <section className="pane" aria-label="Selected job">{sel ? <JobPane key={sel.id} job={sel} back="jobs" /> : add ? <AddJob /> : <Progress any={all.length > 0} />}</section>

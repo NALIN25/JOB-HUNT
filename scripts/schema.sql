@@ -88,6 +88,10 @@ do $$ begin
 end $$;
 alter table hunt.person add column if not exists agent_at timestamptz;
 alter table hunt.job add column if not exists tries int not null default 0;
+-- Search terms worked out from the resume, and jobs found by looking further away or read in full before scoring.
+alter table hunt.person add column if not exists aim jsonb;
+alter table hunt.job add column if not exists far boolean not null default false;
+alter table hunt.job add column if not exists checked boolean not null default false;
 create table if not exists hunt.notice (
   id bigint generated always as identity primary key,
   user_id text not null references hunt."user"(id) on delete cascade,

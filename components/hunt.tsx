@@ -17,7 +17,7 @@ const MAIL: Record<string, string> = { added: "Gmail account connected.", cancel
 
 export function Hunt() {
   const [s, setS] = useState<State>(), [fail, setFail] = useState(""), [hash, setHash] = useState("home"), [pid, setPid] = useState(""), [toast, setToast] = useState("");
-  const [hunting, setHunting] = useState(false), [log, setLog] = useState<Line[]>([]), [huntError, setHuntError] = useState(""), [missed, setMissed] = useState<string[]>([]);
+  const [hunting, setHunting] = useState(false), [log, setLog] = useState<Line[]>([]), [huntError, setHuntError] = useState(""), [missed, setMissed] = useState<string[]>([]), [wider, setWider] = useState("");
   const [shown, setShown] = useState(false), auto = useRef(false), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const say = useCallback((t: string) => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(""), 6000); }, []);
   const reload = useCallback(async () => { try { setS(await api<State>("state")); } catch (e) { setFail((e as Error).message); } }, []);
@@ -40,7 +40,7 @@ export function Hunt() {
 
   const p = s?.people.find(x => x.id === pid) || s?.people[0];
   const store = useMemo<Store | null>(() => !s ? null : {
-    s, p, reload, say, hunting, log, huntError, missed, seen,
+    s, p, reload, say, hunting, log, huntError, missed, wider, seen,
     putAccounts: accounts => setS(o => o && ({ ...o, accounts })),
     go: h => { location.hash = h; },
     pick: id => { setPid(id); try { localStorage.setItem("person", id); } catch { /* private window */ } },
@@ -50,7 +50,7 @@ export function Hunt() {
     hunt: async (person, agent) => {
       const who = person || p?.id;
       if (!who || hunting) return;
-      setHunting(true); setMissed([]); setLog([]); setHuntError("");
+      setHunting(true); setMissed([]); setWider(""); setLog([]); setHuntError("");
       let finished = false;
       try {
         const r = await fetch("/api/hunt", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ person: who, agent }) });
@@ -62,14 +62,14 @@ export function Hunt() {
           for (const l of parts.filter(Boolean)) {
             const m = JSON.parse(l);
             if (m.line) setLog(o => [...o.filter(x => x.id !== m.line.id), m.line].sort((a, b) => a.id - b.id));
-            else { finished = true; if (m.error) setHuntError(m.error); else { setMissed(m.missed || []); say(m.sent || m.ready ? `Your agent ${[m.sent && `applied for ${m.sent}`, m.ready && `got ${m.ready} ready for you`].filter(Boolean).join(" and ")}.` : m.added ? `${m.added} new jobs found.` : agent ? "Your agent looked and found nothing new." : "No new jobs this time. Try another job title or city."); } }
+            else { finished = true; if (m.error) setHuntError(m.error); else { setMissed(m.missed || []); setWider(m.wider || ""); say(m.sent || m.ready ? `Your agent ${[m.sent && `applied for ${m.sent}`, m.ready && `got ${m.ready} ready for you`].filter(Boolean).join(" and ")}.` : m.added ? `${m.added} new jobs found.` : agent ? "Your agent looked and found nothing new." : "No new jobs this time. Try another job title or city."); } }
           }
         }
         if (!finished) setHuntError("The connection dropped. Jobs found so far are saved.");
       } catch (e) { setHuntError(e instanceof TypeError ? "The connection dropped. Jobs found so far are saved." : (e as Error).message); }
       await reload(); setHunting(false);
     },
-  }, [s, p, reload, say, hunting, log, huntError, missed, seen]);
+  }, [s, p, reload, say, hunting, log, huntError, missed, wider, seen]);
   // If the morning round has not come yet, it starts when the app is opened.
   useEffect(() => { if (!store || !p || auto.current) return; auto.current = true; if (p.daily && p.prefs.roles.length && (!p.agent_at || Date.now() - +new Date(p.agent_at) > 20 * 36e5)) store.hunt(p.id, true); }, [store, p]);
 
